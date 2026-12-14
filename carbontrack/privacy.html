@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy — Code2Carbon</title>
+    <meta name="description" content="Official Privacy Policy for Code2Carbon (com.code2carbon.app), an institutional carbon footprint assessment and sustainability audit platform.">
+    <meta name="robots" content="index, follow">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2310B981'><path d='M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 3.5 1 8.5C18.4 18 14.5 20 11 20z'/></svg>">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --emerald: #10B981;
+            --emerald-dark: #059669;
+            --emerald-deep: #064E3B;
+            --emerald-soft: #ECFDF5;
+            --emerald-border: rgba(16, 185, 129, 0.25);
+            --slate-900: #0F172A;
+            --slate-800: #1E293B;
+            --slate-700: #334155;
+            --slate-600: #475569;
+            --slate-500: #64748B;
+            --slate-200: #E2E8F0;
+            --slate-100: #F1F5F9;
+            --slate-50: #F8FAFC;
+            --white: #FFFFFF;
+            --font-display: 'Sora', system-ui, -apple-system, sans-serif;
+            --font-sans: 'Outfit', system-ui, -apple-system, sans-serif;
+            --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+            --shadow-md: 0 10px 30px -10px rgba(15, 23, 42, 0.08);
+            --radius-lg: 20px;
+            --radius-md: 14px;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            font-size: 16px;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            color: var(--slate-800);
+            background:
+                radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.08) 0%, transparent 42%),
+                radial-gradient(circle at 100% 15%, rgba(15, 23, 42, 0.05) 0%, transparent 40%),
+                var(--slate-50);
+            line-height: 1.65;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        a {
+            color: var(--emerald-dark);
+            text-decoration: none;
+            transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+        }
+
+        a:hover {
+            color: var(--emerald-deep);
+        }
+
+        /* Header */
+        .site-header {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--slate-200);
+        }
+
+        .header-inner {
+            max-width: 1040px;
+            margin: 0 auto;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .brand-logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-family: var(--font-display);
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: var(--slate-900);
+            letter-spacing: -0.02em;
+        }
+
+        .brand-logo svg {
+            width: 28px;
+            height: 28px;
+            color: var(--emerald);
+            flex-shrink: 0;
+        }
+
+        .brand-logo span span {
+            color: var(--emerald);
+        }
+
+        .header-nav {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .nav-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--slate-700);
+            background: var(--slate-100);
+            border: 1px solid transparent;
+        }
+
+        .nav-pill:hover {
+            color: var(--emerald-dark);
+            background: var(--emerald-soft);
+            border-color: var(--emerald-border);
+        }
+
+        .nav-pill.active {
+            background: var(--slate-900);
+            color: var(--white);
+        }
+
+        /* Hero Banner */
+        .page-hero {
+            background: linear-gradient(135deg, var(--slate-900) 0%, #0A2E24 60%, #064E3B 100%);
+            color: var(--white);
+            padding: 52px 20px 64px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .page-hero::after {
+            content: '';
+            position: absolute;
+            right: -80px;
+            top: -80px;
+            width: 320px;
+            height: 320px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.25) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .hero-inner {
+            max-width: 960px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #6EE7B7;
+            font-size: 0.82rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+
+        .hero-badge-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--emerald);
+        }
+
+        .page-hero h1 {
+            font-family: var(--font-display);
+            font-size: clamp(1.9rem, 4vw, 2.75rem);
+            font-weight: 800;
+            line-height: 1.2;
+            margin-bottom: 14px;
+            color: var(--white);
+        }
+
+        .hero-subtitle {
+            font-size: 1.06rem;
+            color: #CBD5E1;
+            max-width: 720px;
+            margin-bottom: 24px;
+        }
+
+        .meta-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 20px;
+            padding: 14px 18px;
+            border-radius: var(--radius-md);
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            font-size: 0.92rem;
+            color: #E2E8F0;
+        }
+
+        .meta-item strong {
+            color: #6EE7B7;
+            font-weight: 600;
+        }
+
+        .meta-item code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            background: rgba(15, 23, 42, 0.45);
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-size: 0.86rem;
+            color: #A7F3D0;
+        }
+
+        /* Main Content */
+        .main-content {
+            max-width: 960px;
+            width: 100%;
+            margin: -28px auto 64px;
+            padding: 0 20px;
+            position: relative;
+            z-index: 2;
+            flex: 1;
+        }
+
+        .policy-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        .policy-card {
+            background: var(--white);
+            border: 1px solid var(--slate-200);
+            border-radius: var(--radius-lg);
+            padding: 30px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .section-heading {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .section-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: var(--emerald-soft);
+            border: 1px solid var(--emerald-border);
+            color: var(--emerald-dark);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .section-icon svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .policy-card h2 {
+            font-family: var(--font-display);
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--slate-900);
+            line-height: 1.3;
+        }
+
+        .policy-card p {
+            color: var(--slate-600);
+            margin-bottom: 14px;
+        }
+
+        .policy-card p:last-child {
+            margin-bottom: 0;
+        }
+
+        /* Developer Identity Grid */
+        .identity-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+            margin-top: 8px;
+        }
+
+        .identity-box {
+            background: var(--slate-50);
+            border: 1px solid var(--slate-200);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+        }
+
+        .identity-label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--slate-500);
+            margin-bottom: 4px;
+        }
+
+        .identity-value {
+            font-size: 0.98rem;
+            font-weight: 600;
+            color: var(--slate-900);
+            word-break: break-word;
+        }
+
+        /* Numbered Data Collection List */
+        .collection-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-top: 8px;
+        }
+
+        .collection-item {
+            display: flex;
+            gap: 14px;
+            padding: 16px 18px;
+            border-radius: var(--radius-md);
+            background: var(--slate-50);
+            border: 1px solid var(--slate-200);
+        }
+
+        .item-number {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: var(--emerald);
+            color: var(--white);
+            font-family: var(--font-display);
+            font-size: 0.86rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .collection-item h3 {
+            font-family: var(--font-display);
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: var(--slate-900);
+            margin-bottom: 4px;
+        }
+
+        .collection-item p {
+            font-size: 0.95rem;
+            color: var(--slate-600);
+            margin-bottom: 0;
+        }
+
+        /* Not Collected Callout Grid */
+        .no-collect-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .no-collect-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 14px 16px;
+            border-radius: var(--radius-md);
+            background: var(--emerald-soft);
+            border: 1px solid var(--emerald-border);
+            color: var(--slate-800);
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+
+        .no-collect-item svg {
+            width: 18px;
+            height: 18px;
+            color: var(--emerald-dark);
+            flex-shrink: 0;
+            margin-top: 3px;
+        }
+
+        /* Standard Bullet List */
+        .clean-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 10px 0 4px;
+        }
+
+        .clean-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--slate-600);
+        }
+
+        .clean-list li::before {
+            content: '';
+            position: absolute;
+            left: 4px;
+            top: 10px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--emerald);
+        }
+
+        .clean-list li strong {
+            color: var(--slate-900);
+        }
+
+        /* Deletion Action Box */
+        .action-callout {
+            margin-top: 16px;
+            padding: 18px 20px;
+            border-radius: var(--radius-md);
+            background: linear-gradient(135deg, #ECFDF5 0%, #F8FAFC 100%);
+            border: 1px solid var(--emerald-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .action-callout-text strong {
+            display: block;
+            color: var(--slate-900);
+            font-size: 1rem;
+            margin-bottom: 2px;
+        }
+
+        .action-callout-text span {
+            color: var(--slate-600);
+            font-size: 0.92rem;
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 20px;
+            border-radius: 12px;
+            background: var(--emerald);
+            color: var(--white);
+            font-weight: 700;
+            font-size: 0.94rem;
+            box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
+            white-space: nowrap;
+        }
+
+        .btn-primary:hover {
+            background: var(--emerald-dark);
+            color: var(--white);
+            transform: translateY(-1px);
+        }
+
+        /* Inline link styling */
+        .inline-link {
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        /* Footer */
+        .site-footer {
+            background: var(--slate-900);
+            color: #CBD5E1;
+            padding: 32px 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .footer-inner {
+            max-width: 960px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+        }
+
+        .footer-links {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+
+        .footer-links a {
+            color: #94A3B8;
+            font-weight: 500;
+        }
+
+        .footer-links a:hover {
+            color: #6EE7B7;
+        }
+
+        /* Responsive */
+        @media (max-width: 700px) {
+            .policy-card {
+                padding: 22px 18px;
+            }
+
+            .identity-grid,
+            .no-collect-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .collection-item {
+                padding: 14px;
+            }
+
+            .header-inner {
+                padding: 12px 16px;
+            }
+
+            .nav-pill {
+                padding: 7px 12px;
+                font-size: 0.84rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="/" class="brand-logo" aria-label="Code2Carbon Home">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 3.5 1 8.5C18.4 18 14.5 20 11 20z"></path>
+                    <path d="M19 2c-2.26 4.33-5.27 7.14-8 10"></path>
+                </svg>
+                <span>Code2<span>Carbon</span></span>
+            </a>
+
+            <nav class="header-nav" aria-label="Legal and Support Navigation">
+                <a href="/" class="nav-pill">Home</a>
+                <a href="/privacy" class="nav-pill active" aria-current="page">Privacy Policy</a>
+                <a href="/delete-account" class="nav-pill">Delete Account</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="page-hero">
+        <div class="hero-inner">
+            <div class="hero-badge">
+                <span class="hero-badge-dot" aria-hidden="true"></span>
+                Google Play &amp; Institutional Compliance
+            </div>
+            <h1>Code2Carbon — Privacy Policy</h1>
+            <p class="hero-subtitle">
+                This Privacy Policy explains how <strong>Code2Carbon</strong> collects, uses, secures, and manages information when you use the Code2Carbon Android application and web platform.
+            </p>
+            <div class="meta-strip">
+                <div class="meta-item"><strong>Effective Date:</strong> December 2026</div>
+                <div class="meta-item"><strong>App Package ID:</strong> <code>com.code2carbon.app</code></div>
+                <div class="meta-item"><strong>Support:</strong> <a href="mailto:code2carbon@gmail.com" style="color: #6EE7B7; text-decoration: underline;">code2carbon@gmail.com</a></div>
+            </div>
+        </div>
+    </section>
+
+    <main class="main-content">
+        <div class="policy-stack">
+
+            <!-- 1. App Name & Developer Contact -->
+            <section class="policy-card" aria-labelledby="developer-heading">
+                <div class="section-heading">
+                    <div class="section-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                        </svg>
+                    </div>
+                    <h2 id="developer-heading">1. App &amp; Developer Information</h2>
+                </div>
+                <p>
+                    <strong>Code2Carbon</strong> is developed and maintained as an academic sustainability initiative to help educational and organizational campuses measure, analyze, and report greenhouse gas emissions.
+                </p>
+                <div class="identity-grid">
+                    <div class="identity-box">
+                        <span class="identity-label">Application Name</span>
+                        <span class="identity-value">Code2Carbon (<code>com.code2carbon.app</code>)</span>
+                    </div>
+                    <div class="identity-box">
+                        <span class="identity-label">Effective Date</span>
+                        <span class="identity-value">December 2026</span>
+                    </div>
+                    <div class="identity-box">
+                        <span class="identity-label">Developer / Research Body</span>
+                        <span class="identity-value">Environmental Sciences Research Project, Pimpri Chinchwad College Of Engineering, Nigdi</span>
+                    </div>
+                    <div class="identity-box">
+                        <span class="identity-label">Developer Contact Email</span>
+                        <span class="identity-value"><a href="mailto:code2carbon@gmail.com" class="inline-link">code2carbon@gmail.com</a></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Data We Collect -->
+            <section class="policy-card" aria-labelledby="collect-heading">
+                <div class="section-heading">
+                    <div class="section-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                        </svg>
+                    </div>
+                    <h2 id="collect-heading">2. Data We Collect</h2>
+                </div>
+                <p>
+                    To provide authenticated institutional carbon accounting and audit reporting, Code2Carbon collects only the information listed below:
+                </p>
+
+                <ol class="collection-list">
+                    <li class="collection-item">
+                        <span class="item-number">1</span>
+                        <div>
+                            <h3>Account Information</h3>
+                            <p>Full name, email address, and authentication credentials (managed securely via Supabase Auth).</p>
+                        </div>
+                    </li>
+                    <li class="collection-item">
+                        <span class="item-number">2</span>
+                        <div>
+                            <h3>Institutional &amp; Team Data</h3>
+                            <p>Institution name, type, address, campus area, built-up area, population counts, contact details, team member roles/permissions, and staff invitation emails.</p>
+                        </div>
+                    </li>
+                    <li class="collection-item">
+                        <span class="item-number">3</span>
+                        <div>
+                            <h3>Carbon Accounting &amp; Audit Data</h3>
+                            <p>Activity logs (vehicles, electricity, generators, LPG, paper, solar, trees, waste), calculation snapshots, and generated PDF carbon reports.</p>
+                        </div>
+                    </li>
+                    <li class="collection-item">
+                        <span class="item-number">4</span>
+                        <div>
+                            <h3>User-Uploaded Files</h3>
+                            <p>Optional institution logos, campus photos, layout plans, and utility bills/receipts (PDF/PNG/JPG/WEBP) selected by the user via Android's system picker and stored in private access-controlled cloud storage.</p>
+                        </div>
+                    </li>
+                    <li class="collection-item">
+                        <span class="item-number">5</span>
+                        <div>
+                            <h3>Local Preferences</h3>
+                            <p>Active institution and reporting period selection cached on the device.</p>
+                        </div>
+                    </li>
+                </ol>
+            </section>
+
+            <!-- 3. Data We Do NOT Collect -->
+            <section class="policy-card" aria-labelledby="no-collect-heading">
+                <div class="section-heading">
+                    <div class="section-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                        </svg>
+                    </div>
+                    <h2 id="no-collect-heading">3. Data We Do NOT Collect</h2>
+                </div>
+                <p>
+                    Code2Carbon respects your privacy and limits collection strictly to core carbon assessment functionality:
+                </p>
+                <div class="no-collect-grid">
+                    <div class="no-collect-item">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <span>No advertising IDs</span>
+                    </div>
+                    <div class="no-collect-item">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <span>No third-party ad networks</span>
+                    </div>
+                    <div class="no-collect-item">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <span>No background GPS location tracking</span>
+                    </div>
+                    <div class="no-collect-item">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <span>We never sell or rent user data</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. How Data Is Used & Secured -->
+            <section class="policy-card" aria-labelledby="security-heading">
+                <div class="section-heading">
+                    <div class="section-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        </svg>
+                    </div>
+                    <h2 id="security-heading">4. How Data Is Used &amp; Secured</h2>
+                </div>
+                <ul class="clean-list">
+                    <li>
+                        <strong>Purpose of Processing:</strong> Collected information is used solely to authenticate users, run institutional Scope 1–3 carbon assessments, and generate audit reports.
+                    </li>
+                    <li>
+                        <strong>Encryption in Transit:</strong> All network communication between the Code2Carbon app, website, and cloud backend is encrypted in transit using HTTPS/TLS.
+                    </li>
+                    <li>
+                        <strong>Tenant Isolation &amp; Storage Security:</strong> All institutional records and uploaded files are isolated per institution using Supabase PostgreSQL Row-Level Security (RLS) policies and private access-controlled storage buckets.
+                    </li>
+                </ul>
+            </section>
+
+            <!-- 5. Data Retention & Account Deletion -->
+            <section class="policy-card" aria-labelledby="retention-heading">
+                <div class="section-heading">
+                    <div class="section-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                    </div>
+                    <h2 id="retention-heading">5. Data Retention &amp; Account Deletion</h2>
+                </div>
+                <p>
+                    We retain your account profile and institutional carbon records only for as long as your account remains active or as required to maintain your organization's carbon audit history.
+                </p>
+                <p>
+                    You may request deletion of your Code2Carbon account and personal data at any time in-app via <strong>Profile &rarr; Delete Account</strong>, or through our public web <a href="/delete-account" class="inline-link">Account Deletion page (/delete-account)</a>.
+                </p>
+
+                <div class="action-callout">
+                    <div class="action-callout-text">
+                        <strong>Need to delete your account or personal data?</strong>
+                        <span>Submit an account deletion request online without logging in, or review our data retention breakdown.</span>
+                    </div>
+                    <a href="/delete-account" class="btn-primary">
+                        <span>Go to Account Deletion</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </a>
+                </div>
+            </section>
+
+            <!-- 6. Children's Privacy -->
+            <section class="policy-card" aria-labelledby="children-heading">
+                <div class="section-heading">
+                    <div class="section-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                    </div>
+                    <h2 id="children-heading">6. Children's Privacy</h2>
+                </div>
+                <p>
+                    Code2Carbon is designed for institutional administrators, sustainability officers, faculty, and researchers (target audience <strong>18+</strong>). The application and platform are <strong>not intended for children under 13</strong>, and we do not knowingly collect personal information from children under 13 years of age.
+                </p>
+            </section>
+
+            <!-- 7. Contact Us -->
+            <section class="policy-card" aria-labelledby="contact-heading">
+                <div class="section-heading">
+                    <div class="section-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                            <polyline points="22,6 12,13 2,6"></polyline>
+                        </svg>
+                    </div>
+                    <h2 id="contact-heading">7. Contact Us</h2>
+                </div>
+                <p>
+                    If you have any questions, privacy concerns, or requests regarding this Privacy Policy or your data in Code2Carbon, please contact us:
+                </p>
+                <ul class="clean-list">
+                    <li><strong>Email:</strong> <a href="mailto:code2carbon@gmail.com" class="inline-link">code2carbon@gmail.com</a></li>
+                    <li><strong>Developer:</strong> Environmental Sciences Research Project, Pimpri Chinchwad College Of Engineering, Nigdi</li>
+                    <li><strong>Package ID:</strong> <code>com.code2carbon.app</code></li>
+                </ul>
+            </section>
+
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <div>&copy; 2026 Code2Carbon &middot; Pimpri Chinchwad College Of Engineering, Nigdi</div>
+            <div class="footer-links">
+                <a href="/">Home</a>
+                <a href="/privacy">Privacy Policy</a>
+                <a href="/delete-account">Account Deletion</a>
+                <a href="mailto:code2carbon@gmail.com">code2carbon@gmail.com</a>
+            </div>
+        </div>
+    </footer>
+
+</body>
+</html>
+
