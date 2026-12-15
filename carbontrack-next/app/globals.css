@@ -2,3 +2,8 @@
 *, *::before, *::after {
   box-sizing: border-box;
 }
+
+/* Make the `hidden` attribute win over component display rules (used to gate signed-in-only sections). */
+[hidden] {
+  display: none !important;
+}

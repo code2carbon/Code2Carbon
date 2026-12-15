@@ -409,8 +409,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (googleLoginBtn) {
         googleLoginBtn.addEventListener('click', (e) => {
             e.preventDefault();
-            // Simulate Google OAuth
-            showModal('Google Login Connected', 'Successfully authenticated via Google services. Welcome to Code2Carbon!');
+            // Placeholder until Google OAuth is wired to the backend.
+            showModal('Google Sign-in Coming Soon', 'Google sign-in will be available once the backend is connected. For now, sign in with your email and password, or create an account.');
         });
     }
 

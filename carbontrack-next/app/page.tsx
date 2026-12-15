@@ -2,6 +2,8 @@
 
 import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
+import LoginForm from '@/components/LoginForm';
+import { AccountNav, SiteNavLinks, useSignedIn } from '@/components/workspace-ui';
 import './home-ui.css';
 // import './home-sections.css';
 
@@ -71,15 +73,6 @@ const SectionHeader = ({
    Content data
    ========================================================================== */
 
-const NAV_LINKS = [
-  { href: '#home', label: 'Home', active: true },
-  { href: '#about', label: 'About' },
-  { href: '#methodology', label: 'Methodology' },
-  { href: '#features', label: 'Features' },
-  { href: '/calculator', label: 'Calculator', route: true },
-  { href: '#planner', label: 'Planner' },
-  { href: '#privacy', label: 'Privacy' },
-];
 
 const HERO_BADGES = ['ISO 14064-1', 'GHG Protocol', 'Scope 1 · 2 · 3', 'CO₂e Reporting'];
 
@@ -134,76 +127,6 @@ const STATS = [
   { number: '20+', text: 'Emission Categories' },
   { number: '100%', text: 'Standards Based' },
   { number: '24/7', text: 'Data Access' },
-];
-
-const INITIATIVES = [
-  {
-    id: 'init-solar',
-    title: 'Solar Rooftop Array (50 kW)',
-    scope: 'scope2',
-    desc: 'Install on-site photovoltaic solar panels to offset grid electricity consumption.',
-    capex: '$45,000',
-    payback: '~5 Years',
-    impact: '-30% Electricity',
-  },
-  {
-    id: 'init-ev',
-    title: 'EV Campus Fleet Transition',
-    scope: 'scope1',
-    desc: 'Replace gasoline and diesel shuttle buses and facilities vehicles with electric models.',
-    capex: '$60,000',
-    payback: '~6 Years',
-    impact: '-80% Fleet Fuel',
-  },
-  {
-    id: 'init-led',
-    title: 'LED Lighting & HVAC Retrofit',
-    scope: 'scope2',
-    desc: 'Upgrade campus buildings to smart LED fixtures and energy-efficient HVAC units.',
-    capex: '$15,000',
-    payback: '~3.5 Years',
-    impact: '-15% Electricity',
-  },
-  {
-    id: 'init-waste',
-    title: 'Zero-Waste Composting & Recycling',
-    scope: 'scope3',
-    desc: 'Establish on-campus waste composting and enhanced recycling flow systems.',
-    capex: '$8,000',
-    payback: '~2 Years',
-    impact: '-60% Waste',
-  },
-  {
-    id: 'init-paper',
-    title: 'Paperless Campus Transition',
-    scope: 'scope3',
-    desc: 'Transition to 100% digital administration, exams, and paperless class materials.',
-    capex: '$3,000',
-    payback: '~1 Year',
-    impact: '-90% Paper',
-  },
-];
-
-const SCOPE_LABEL: Record<string, string> = {
-  scope1: 'Scope 1',
-  scope2: 'Scope 2',
-  scope3: 'Scope 3',
-};
-
-const PLANNER_KPIS = [
-  { label: 'Simulated Reduction', id: 'planner-reduction-tons', initial: '0.00', unit: 'tCO₂e/yr', emerald: true },
-  { label: 'Reduction Percentage', id: 'planner-reduction-pct', initial: '0', unit: '%', emerald: true },
-  { label: 'Cumulative CapEx', id: 'planner-total-capex', initial: '0', unit: '$', unitFirst: true },
-  { label: 'Est. Payback Period', id: 'planner-avg-payback', initial: '0.0', unit: 'years' },
-];
-
-const FORECAST_GRID_Y = [0, 62.5, 125, 187.5, 250];
-const FORECAST_YEARS = ['2026', '2028', '2030', '2032', '2034', '2036'];
-
-const FORECAST_LEGEND = [
-  { line: 'line-bau', text: 'Business-As-Usual (BAU) baseline' },
-  { line: 'line-decarb', text: 'Projected Decarbonization Pathway' },
-  { line: 'line-target', text: 'Net-Zero Benchmark Alignment' },
 ];
 
 const DASH_KPIS = [
@@ -610,26 +533,12 @@ const Navbar = () => (
       </a>
 
       <nav className="nav-menu" id="nav-menu">
-        {NAV_LINKS.map((link) =>
-          link.route ? (
-            <Link key={link.href} href={link.href} className="nav-link">
-              {link.label}
-            </Link>
-          ) : (
-            <a key={link.href} href={link.href} className={link.active ? 'nav-link active' : 'nav-link'}>
-              {link.label}
-            </a>
-          ),
-        )}
-        <a href="#login" className="nav-btn-login-mobile">
-          Login
-        </a>
+        <SiteNavLinks base="" />
+        <AccountNav mobile />
       </nav>
 
       <div className="nav-actions">
-        <a href="#login" className="btn-login-nav" id="login-nav-trigger">
-          Login
-        </a>
+        <AccountNav />
         <button className="hamburger-toggle" id="hamburger-toggle" aria-label="Toggle Menu">
           <span></span>
           <span></span>
@@ -670,13 +579,13 @@ const Hero = () => (
           ))}
         </div>
         <div className="hero-ctas">
-          <Link href="/calculator" className="btn btn-primary">
+          <ExploreLink>
             <span>Explore Platform</span>
             <Icon size={18}>
               <line x1="5" y1="12" x2="19" y2="12"></line>
               <polyline points="12 5 19 12 12 19"></polyline>
             </Icon>
-          </Link>
+          </ExploreLink>
           <a href="#methodology" className="btn btn-secondary">
             View Methodology
           </a>
@@ -831,152 +740,6 @@ const Stats = () => (
             <div className="stat-text">{stat.text}</div>
           </div>
         ))}
-      </div>
-    </div>
-  </section>
-);
-
-/* ---------- Net-Zero Planner ---------- */
-
-type Initiative = (typeof INITIATIVES)[number];
-
-const InitiativeCard = ({ id, title, scope, desc, capex, payback, impact }: Initiative) => (
-  <label className="initiative-card glass-card" htmlFor={id}>
-    <div className="initiative-header">
-      <input type="checkbox" id={id} />
-      <span className="custom-checkbox"></span>
-      <div className="initiative-title-box">
-        <h4>{title}</h4>
-        <span className={`init-scope-badge ${scope}`}>{SCOPE_LABEL[scope]}</span>
-      </div>
-    </div>
-    <p className="initiative-desc">{desc}</p>
-    <div className="initiative-meta">
-      <span>
-        <strong>Est. CapEx:</strong> {capex}
-      </span>
-      <span>
-        <strong>Payback:</strong> {payback}
-      </span>
-      <span className="savings-text">
-        <strong>Impact:</strong> {impact}
-      </span>
-    </div>
-  </label>
-);
-
-const PlannerKpi = ({
-  label,
-  id,
-  initial,
-  unit,
-  emerald,
-  unitFirst,
-}: {
-  label: string;
-  id: string;
-  initial: string;
-  unit: string;
-  emerald?: boolean;
-  unitFirst?: boolean;
-}) => (
-  <div className="planner-kpi">
-    <span className="kpi-label">{label}</span>
-    <div className={emerald ? 'kpi-value-wrapper text-emerald' : 'kpi-value-wrapper'}>
-      {unitFirst && <span className="kpi-unit">{unit}</span>}
-      <span className="kpi-num" id={id}>
-        {initial}
-      </span>
-      {!unitFirst && <span className="kpi-unit">{unit}</span>}
-    </div>
-  </div>
-);
-
-const Planner = () => (
-  <section className="planner-section" id="planner">
-    <div className="container">
-      <div className="section-header text-center">
-        <span className="section-label">Decarbonization Pathway</span>
-        <h2 className="section-title">
-          Net-Zero <span className="pl-accent">Transition Hub</span>
-        </h2>
-        <div className="title-bar"></div>
-        <p className="section-desc">
-          Simulate your path to sustainability. Toggle specific green initiatives to see their direct CapEx cost,
-          payback time, and aggregate impact on your 10-year carbon emissions forecast.
-        </p>
-      </div>
-
-      <div className="planner-wrapper">
-        {/* Left: checklist of initiatives */}
-        <div className="planner-initiatives">
-          <h3 className="planner-subtitle">Select Mitigation Initiatives</h3>
-          <div className="initiatives-list">
-            {INITIATIVES.map((item) => (
-              <InitiativeCard key={item.id} {...item} />
-            ))}
-          </div>
-        </div>
-
-        {/* Right: 10-year trajectory chart */}
-        <div className="planner-chart-card glass-card">
-          <div className="planner-chart-header">
-            <h3>10-Year Decarbonization Trajectory</h3>
-            <p>Simulated pathway vs. Business-As-Usual (BAU) (+1.5%/yr expansion)</p>
-          </div>
-
-          <div className="planner-kpis">
-            {PLANNER_KPIS.map((kpi) => (
-              <PlannerKpi key={kpi.id} {...kpi} />
-            ))}
-          </div>
-
-          <div className="forecast-chart-container">
-            <div className="y-axis-labels-forecast">
-              <span className="y-label-max" id="forecast-y-max">120t</span>
-              <span className="y-label-mid2" id="forecast-y-mid2">80t</span>
-              <span className="y-label-mid1" id="forecast-y-mid1">40t</span>
-              <span className="y-label-min" id="forecast-y-min">0t</span>
-            </div>
-            <div className="forecast-chart-wrapper" id="forecast-chart-wrapper">
-              <svg className="forecast-chart-svg" viewBox="0 0 500 250" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="forecast-grad-emerald" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.35" />
-                    <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
-                  </linearGradient>
-                  <linearGradient id="forecast-grad-grey" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#ef4444" stopOpacity="0.1" />
-                    <stop offset="100%" stopColor="#ef4444" stopOpacity="0.0" />
-                  </linearGradient>
-                </defs>
-                {FORECAST_GRID_Y.map((y) => (
-                  <line key={y} x1="0" y1={y} x2="500" y2={y} className="chart-grid-line-svg" />
-                ))}
-                <line x1="0" y1="230" x2="500" y2="230" className="chart-net-zero-line" strokeDasharray="5 5" />
-                <path id="chart-path-bau-area" d="" fill="url(#forecast-grad-grey)" />
-                <path id="chart-path-bau" d="" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="6 4" />
-                <path id="chart-path-decarb-area" d="" fill="url(#forecast-grad-emerald)" />
-                <path id="chart-path-decarb" d="" fill="none" stroke="#10B981" strokeWidth="3.5" />
-              </svg>
-            </div>
-          </div>
-
-          <div className="forecast-x-axis">
-            {FORECAST_YEARS.map((year) => (
-              <span key={year}>{year}</span>
-            ))}
-          </div>
-
-          <div className="forecast-legend">
-            {FORECAST_LEGEND.map((item) => (
-              <div className="legend-item" key={item.line}>
-                <span className={`legend-line ${item.line}`}></span>
-                <span>{item.text}</span>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     </div>
   </section>
@@ -1264,28 +1027,11 @@ const Privacy = () => (
 
 /* ---------- Login ---------- */
 
-const FormField = ({
-  id,
-  label,
-  type,
-  placeholder,
-}: {
-  id: string;
-  label: string;
-  type: string;
-  placeholder: string;
-}) => (
-  <div className="form-control">
-    <label htmlFor={id}>{label}</label>
-    <input type={type} id={id} required placeholder={placeholder} />
-  </div>
-);
-
 const Login = () => (
   <section className="login-section" id="login">
     <div className="container">
       <div className="login-wrapper">
-        <div className="card login-card glass-card scroll-reveal">
+        <div className="card login-card glass-card">
           <div className="login-header">
             <div className="logo">
               <BrandContent />
@@ -1294,24 +1040,7 @@ const Login = () => (
             <p>Access your personal carbon assessment tracker</p>
           </div>
 
-          <form className="login-form" id="login-form">
-            <FormField id="login-email" label="Email Address" type="email" placeholder="name@domain.com" />
-            <FormField id="login-password" label="Password" type="password" placeholder="••••••••" />
-
-            <div className="login-actions-row">
-              <label className="checkbox-label">
-                <input type="checkbox" id="remember-me" />
-                <span>Remember me</span>
-              </label>
-              <a href="#" className="forgot-pass">
-                Forgot password?
-              </a>
-            </div>
-
-            <button type="submit" className="btn btn-primary btn-block">
-              Sign In
-            </button>
-          </form>
+          <LoginForm />
 
           <div className="divider">
             <span>or continue with</span>
@@ -1328,7 +1057,7 @@ const Login = () => (
           </button>
 
           <div className="login-footer-text">
-            Don&apos;t have a profile yet? <a href="#">Create account</a>
+            Don&apos;t have a profile yet? <Link href="/signup">Create account</Link>
           </div>
         </div>
       </div>
@@ -1338,7 +1067,9 @@ const Login = () => (
 
 /* ---------- Footer ---------- */
 
-const Footer = () => (
+const Footer = () => {
+  const signedIn = useSignedIn();
+  return (
   <footer className="footer">
     <div className="container">
       <div className="footer-grid">
@@ -1355,7 +1086,7 @@ const Footer = () => (
         <div className="footer-col">
           <h4>Quick Links</h4>
           <ul className="footer-links">
-            {FOOTER_LINKS.map((link) => (
+            {FOOTER_LINKS.filter((link) => signedIn || !link.route).map((link) => (
               <li key={link.href}>
                 {link.route ? <Link href={link.href}>{link.label}</Link> : <a href={link.href}>{link.label}</a>}
               </li>
@@ -1382,12 +1113,12 @@ const Footer = () => (
           reserved.
         </div>
         <div className="footer-socials">
-          <a href="#" aria-label="Github Link">
+          <a href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="Github Link">
             <Icon size={20}>
               <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
             </Icon>
           </a>
-          <a href="#" aria-label="Twitter Link">
+          <a href="https://x.com" target="_blank" rel="noopener noreferrer" aria-label="Twitter Link">
             <Icon size={20}>
               <path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"></path>
             </Icon>
@@ -1396,7 +1127,8 @@ const Footer = () => (
       </div>
     </div>
   </footer>
-);
+  );
+};
 
 /* ---------- Overlays ---------- */
 
@@ -1485,6 +1217,14 @@ const AuditModal = () => (
    Page
    ========================================================================== */
 
+/** Hero CTA: the calculator once signed in, otherwise the dedicated login page. */
+const ExploreLink = ({ children }: { children: ReactNode }) =>
+  useSignedIn() ? (
+    <Link href="/calculator" className="btn btn-primary">{children}</Link>
+  ) : (
+    <Link href="/login" className="btn btn-primary">{children}</Link>
+  );
+
 export default function HomePage() {
   useEffect(() => {
     // Dynamically load original JS scripts and re-dispatch DOMContentLoaded
@@ -1527,7 +1267,6 @@ export default function HomePage() {
       <Standards />
       <About />
       <Stats />
-      <Planner />
       <Dashboard />
       <Methodology />
       <Features />

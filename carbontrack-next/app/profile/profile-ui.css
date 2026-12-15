@@ -1,0 +1,920 @@
+/* ==========================================================================
+   Profile & Edit Profile pages. Layout follows
+   demo/Code2Carbon Institution Profile Dashboard.png; colours and cards come
+   from the team-page tokens (team-ui.css) so it reads as the same product.
+   ========================================================================== */
+
+.team-page .pf-page {
+    --pf-green: #0f7a5a;
+    --pf-green-dark: #0a5a43;
+    --pf-mint: #e6f6ee;
+    --pf-mint-strong: #6ee7b7;
+    /* Clears the fixed navbar (solid on this page) with breathing room. */
+    padding-top: 124px;
+}
+
+.team-page .pf-page > .container {
+    max-width: 1320px;
+}
+
+/* ---------- Cover ---------- */
+.team-page .pf-cover {
+    position: relative;
+    overflow: hidden;
+    color: #ecfdf5;
+    background: linear-gradient(115deg, #0a4f3b 0%, #0d6a4f 45%, #12805f 100%);
+    border-radius: 20px;
+    box-shadow: 0 18px 44px rgba(6, 78, 59, 0.22);
+}
+
+/* Decoration: the campus photo (faint) when there is one, soft light shapes otherwise. */
+.team-page .pf-cover::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(460px 260px at 92% 0%, rgba(167, 243, 208, 0.26), transparent 70%),
+        radial-gradient(380px 240px at 4% 100%, rgba(52, 211, 153, 0.22), transparent 70%);
+    pointer-events: none;
+}
+
+.team-page .pf-cover[style]::before {
+    background: var(--pf-photo) center / cover no-repeat;
+    opacity: 0.18;
+}
+
+.team-page .pf-identity {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 34px 40px 28px;
+    text-align: center;
+}
+
+/* Round logo (or initials) at the top of the banner */
+.team-page .pf-logo {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 120px;
+    height: 120px;
+    overflow: hidden;
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--pf-green);
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.18), 0 12px 30px rgba(0, 0, 0, 0.22);
+}
+
+.team-page .pf-logo img {
+    width: 100%;
+    height: 100%;
+    padding: 14px;
+    object-fit: contain;
+}
+
+.team-page .pf-title {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 860px;
+    min-width: 0;
+}
+
+.team-page .pf-pill {
+    display: inline-block;
+    padding: 5px 14px;
+    margin-bottom: 12px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #064e3b;
+    background: var(--pf-mint-strong);
+    border-radius: 999px;
+}
+
+.team-page .pf-title h1 {
+    margin: 0;
+    font-size: clamp(1.7rem, 3.2vw, 2.45rem);
+    font-weight: 700;
+    line-height: 1.15;
+    color: #fff;
+}
+
+.team-page .pf-place {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 8px;
+    margin: 10px 0 0;
+    font-size: 1rem;
+    color: rgba(236, 253, 245, 0.92);
+}
+
+.team-page .pf-dot {
+    opacity: 0.7;
+}
+
+.team-page .pf-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.team-page .pf-chips span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 16px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #ecfdf5;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    backdrop-filter: blur(4px);
+}
+
+.team-page .pf-edit-btn {
+    position: absolute;
+    top: 22px;
+    right: 24px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 18px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--pf-green-dark);
+    text-decoration: none;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.team-page .pf-edit-btn:hover {
+    background: #f0fdf6;
+    transform: translateY(-1px);
+}
+
+.team-page .pf-stats {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 18px 0;
+    background: rgba(4, 40, 30, 0.45);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.team-page .pf-stats > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 4px 16px;
+    color: #d1fae5;
+}
+
+.team-page .pf-stats > div + div {
+    border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.team-page .pf-stats > div > span {
+    display: grid;
+}
+
+.team-page .pf-stats strong {
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+}
+
+.team-page .pf-stats small {
+    margin-top: 2px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: rgba(236, 253, 245, 0.85);
+}
+
+/* ---------- Grid & cards ---------- */
+.team-page .pf-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
+    grid-template-areas:
+        'details account'
+        'location orgs';
+    gap: 22px;
+    align-items: stretch;
+}
+
+.team-page .pf-area-details { grid-area: details; }
+.team-page .pf-area-account { grid-area: account; }
+.team-page .pf-area-location { grid-area: location; }
+.team-page .pf-area-orgs { grid-area: orgs; }
+
+/* Cards in a row share the row's height; their last block is pushed to the bottom. */
+.team-page .pf-card {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 24px 26px;
+    border-radius: 18px;
+}
+
+.team-page .pf-card-head {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding-bottom: 18px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--cp-border);
+}
+
+.team-page .pf-card-head-plain {
+    padding-bottom: 0;
+    margin-bottom: 18px;
+    border-bottom: 0;
+}
+
+.team-page .pf-card-head > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.team-page .pf-card-head h3,
+.team-page .pf-user h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--cp-ink);
+}
+
+.team-page .pf-card-head p,
+.team-page .pf-user p {
+    margin: 4px 0 0;
+    font-size: 0.92rem;
+    color: var(--cp-muted);
+}
+
+.team-page .pf-head-icon {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    color: var(--pf-green);
+    background: var(--pf-mint);
+    border-radius: 14px;
+}
+
+.team-page .pf-head-icon-sm {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+}
+
+.team-page .pf-outline-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 20px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--pf-green);
+    text-decoration: none;
+    background: #fff;
+    border: 1.5px solid rgba(15, 122, 90, 0.45);
+    border-radius: 999px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.team-page .pf-outline-btn:hover {
+    background: var(--pf-mint);
+    border-color: var(--pf-green);
+}
+
+/* Two columns of "LABEL   value" rows */
+.team-page .pf-split {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 36px;
+    align-content: start;
+}
+
+.team-page .pf-split dl {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    align-content: start;
+}
+
+.team-page .pf-row {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+}
+
+.team-page .pf-row dt {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--cp-muted);
+}
+
+.team-page .pf-row dd {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 600;
+    color: var(--cp-ink);
+    overflow-wrap: anywhere;
+}
+
+.team-page .pf-row dd a {
+    color: var(--cp-ink);
+    text-decoration: none;
+}
+
+.team-page .pf-row dd a:hover {
+    color: var(--pf-green);
+    text-decoration: underline;
+}
+
+.team-page .pf-row dd a.pf-map-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    color: var(--pf-green);
+    text-decoration: underline;
+}
+
+/* ---------- Assets (kept simple) ---------- */
+.team-page .pf-assets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: auto;
+    padding-top: 22px;
+}
+
+.team-page .pf-assets figure {
+    margin: 0;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--cp-border);
+    border-radius: 12px;
+}
+
+.team-page .pf-assets figure > img,
+.team-page .pf-assets figure > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 110px;
+    padding: 8px;
+    font-size: 0.82rem;
+    text-align: center;
+    color: var(--cp-muted);
+    object-fit: contain;
+    background: var(--cp-surface-2);
+    overflow-wrap: anywhere;
+}
+
+.team-page .pf-assets figcaption {
+    padding: 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-align: center;
+    color: var(--cp-ink);
+    border-top: 1px solid var(--cp-border);
+}
+
+/* ---------- Account card ---------- */
+.team-page .pf-user {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding-bottom: 18px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--cp-border);
+}
+
+.team-page .pf-user > div {
+    min-width: 0;
+}
+
+.team-page .pf-user p {
+    overflow-wrap: anywhere;
+}
+
+.team-page .pf-avatar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 76px;
+    height: 76px;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #0a5a43, #12a374);
+    border-radius: 50%;
+    box-shadow: 0 8px 20px rgba(6, 95, 70, 0.28);
+}
+
+.team-page .pf-facts {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+}
+
+.team-page .pf-facts > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+}
+
+.team-page .pf-facts dt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.95rem;
+    color: var(--cp-text);
+}
+
+.team-page .pf-facts dt svg {
+    color: var(--pf-green);
+}
+
+.team-page .pf-facts dd {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--cp-ink);
+}
+
+.team-page .pf-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: auto;
+    padding-top: 24px;
+}
+
+.team-page .pf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 46px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 0.98rem;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.team-page .pf-btn:hover {
+    transform: translateY(-1px);
+}
+
+.team-page .pf-btn-solid {
+    color: #fff;
+    background: var(--pf-green);
+    border: 1.5px solid var(--pf-green);
+}
+
+.team-page .pf-btn-solid:hover {
+    background: var(--pf-green-dark);
+}
+
+.team-page .pf-btn-danger {
+    color: var(--cp-danger);
+    background: #fff;
+    border: 1.5px solid rgba(220, 38, 38, 0.55);
+}
+
+.team-page .pf-btn-danger:hover {
+    background: var(--cp-danger-soft);
+}
+
+/* ---------- Your Institutions ---------- */
+.team-page .pf-orgs {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.team-page .pf-orgs button {
+    min-height: 74px;
+}
+
+.team-page .pf-orgs button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 12px 14px;
+    font: inherit;
+    text-align: left;
+    color: var(--cp-ink);
+    background: #fff;
+    border: 1.5px solid var(--cp-border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.team-page .pf-orgs button:hover {
+    border-color: var(--cp-border-accent);
+}
+
+.team-page .pf-orgs button.active {
+    background: #f0fdf6;
+    border-color: #12a374;
+    cursor: default;
+}
+
+.team-page .pf-orgs button > svg {
+    flex-shrink: 0;
+    color: var(--cp-muted);
+}
+
+.team-page .pf-org-mark {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 50px;
+    height: 50px;
+    overflow: hidden;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--cp-ink);
+    background: #eef1f4;
+    border-radius: 10px;
+}
+
+.team-page .pf-orgs button.active .pf-org-mark {
+    color: var(--pf-green);
+    background: #fff;
+    border: 1px solid var(--cp-border);
+}
+
+.team-page .pf-org-mark img {
+    width: 100%;
+    height: 100%;
+    padding: 4px;
+    object-fit: contain;
+}
+
+.team-page .pf-org-name {
+    display: grid;
+    flex: 1;
+    gap: 5px;
+    justify-items: start;
+    min-width: 0;
+}
+
+.team-page .pf-org-name strong {
+    font-size: 0.98rem;
+    font-weight: 600;
+}
+
+.team-page .pf-tag {
+    padding: 2px 10px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--cp-text);
+    background: #eef1f4;
+    border-radius: 999px;
+}
+
+.team-page .pf-tag-active {
+    color: #065f46;
+    background: #c9f2dd;
+}
+
+.team-page .pf-role-pill {
+    flex-shrink: 0;
+    align-self: flex-start;
+    padding: 3px 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #fff;
+    background: #12a374;
+    border-radius: 999px;
+}
+
+.team-page .pf-add-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding-top: 16px;
+    margin-top: auto;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--pf-green);
+    text-decoration: none;
+    border-top: 1px solid var(--cp-border);
+}
+
+.team-page .pf-add-link:hover {
+    text-decoration: underline;
+}
+
+/* ---------- Edit page ---------- */
+.team-page .pf-edit-wrap {
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.team-page .pf-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--pf-green);
+    text-decoration: none;
+}
+
+.team-page .pf-back:hover {
+    text-decoration: underline;
+}
+
+/* Banner without the stats strip */
+.team-page .pf-cover-compact .pf-identity {
+    padding: 30px 32px 30px;
+}
+
+.team-page .pf-cover-compact .pf-logo {
+    width: 104px;
+    height: 104px;
+    font-size: 2.1rem;
+}
+
+/* Each form section becomes a numbered card, like the Profile cards. */
+.team-page .pf-edit-form .ws-form {
+    gap: 22px;
+    counter-reset: pf-step;
+}
+
+.team-page .pf-edit-form .ws-fieldset {
+    gap: 16px;
+    padding: 24px 26px 26px;
+    background: var(--cp-surface);
+    border: 1px solid var(--cp-border);
+    border-radius: 18px;
+    box-shadow: var(--cp-shadow);
+    counter-increment: pf-step;
+}
+
+.team-page .pf-edit-form .ws-fieldset legend {
+    float: left;
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: center;
+    width: 100%;
+    padding: 0 0 18px;
+    margin: 0 0 4px;
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cp-ink);
+    border-bottom: 1px solid var(--cp-border);
+}
+
+.team-page .pf-edit-form .ws-fieldset legend::before {
+    content: counter(pf-step);
+    grid-row: span 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--pf-green);
+    background: var(--pf-mint);
+    border-radius: 12px;
+}
+
+.team-page .pf-edit-form .ws-fieldset legend small {
+    display: block;
+    grid-column: 2;
+    margin: 2px 0 0;
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--cp-muted);
+}
+
+/* The legend floats; start the fields on the next line. */
+.team-page .pf-edit-form .ws-fieldset > :not(legend) {
+    clear: both;
+}
+
+.team-page .pf-edit-form .ws-row {
+    gap: 16px 20px;
+}
+
+.team-page .pf-edit-form .tm-field > span {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--cp-muted);
+}
+
+.team-page .pf-edit-form .tm-field input:not([type='file']),
+.team-page .pf-edit-form .tm-field select {
+    height: 46px;
+    padding: 0 14px;
+    font-size: 0.95rem;
+    border-radius: 10px;
+}
+
+.team-page .pf-edit-form .tm-field input:focus,
+.team-page .pf-edit-form .tm-field select:focus {
+    border-color: #12a374;
+    box-shadow: 0 0 0 4px rgba(18, 163, 116, 0.16);
+}
+
+.team-page .pf-edit-form .ws-upload input[type='file'] {
+    height: 58px;
+    border-style: dashed;
+    border-radius: 10px;
+    background: var(--cp-surface-2);
+}
+
+.team-page .pf-edit-form .ws-upload-preview {
+    min-height: 58px;
+    border-radius: 10px;
+}
+
+/* Sticky save bar */
+.team-page .pf-edit-form .tm-modal-foot {
+    position: sticky;
+    bottom: 16px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 0;
+    padding: 14px 18px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--cp-border);
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    backdrop-filter: blur(10px);
+}
+
+.team-page .pf-edit-form .tm-modal-foot::before {
+    content: 'Review your changes, then save.';
+    margin-right: auto;
+    font-size: 0.9rem;
+    color: var(--cp-muted);
+}
+
+.team-page .pf-edit-form .tm-modal-foot .tm-btn {
+    height: 46px;
+    padding: 0 24px;
+    font-size: 0.95rem;
+    border-radius: 10px;
+}
+
+.team-page .pf-edit-form .tm-modal-foot .tm-btn-primary {
+    color: #fff;
+    background: var(--pf-green);
+    border-color: var(--pf-green);
+}
+
+.team-page .pf-edit-form .tm-modal-foot .tm-btn-primary:hover {
+    background: var(--pf-green-dark);
+}
+
+.team-page .pf-edit-form .tm-alert {
+    border-radius: 14px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1080px) {
+    .team-page .pf-grid {
+        grid-template-columns: 1fr;
+        grid-template-areas: 'details' 'account' 'location' 'orgs';
+    }
+
+    .team-page .pf-add-link {
+        margin-top: 14px;
+    }
+}
+
+@media (max-width: 860px) {
+    .team-page .pf-identity {
+        padding: 28px 20px 22px;
+    }
+
+    .team-page .pf-logo {
+        width: 96px;
+        height: 96px;
+        font-size: 2rem;
+    }
+
+    /* The corner button would cover the round logo on narrow screens: put it under the chips. */
+    .team-page .pf-edit-btn {
+        position: relative;
+        top: auto;
+        right: auto;
+        display: flex;
+        width: max-content;
+        margin: -6px auto 22px;
+    }
+
+    .team-page .pf-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        row-gap: 14px;
+    }
+
+    .team-page .pf-stats > div {
+        justify-content: flex-start;
+    }
+
+    .team-page .pf-stats > div:nth-child(3) {
+        border-left: 0;
+    }
+
+    .team-page .pf-split {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .team-page .pf-cover-compact .pf-identity {
+        padding: 26px 20px;
+    }
+
+    .team-page .pf-edit-form .tm-modal-foot::before {
+        display: none;
+    }
+}
+
+@media (max-width: 560px) {
+    .team-page .pf-cover::before {
+        display: none;
+    }
+
+    .team-page .pf-row {
+        grid-template-columns: 1fr;
+        gap: 2px;
+    }
+
+    .team-page .pf-assets,
+    .team-page .pf-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .team-page .pf-card,
+    .team-page .pf-edit-form .ws-fieldset {
+        padding: 18px 16px 20px;
+    }
+
+    .team-page .pf-edit-form .tm-modal-foot .tm-btn {
+        flex: 1;
+        padding: 0 12px;
+    }
+}

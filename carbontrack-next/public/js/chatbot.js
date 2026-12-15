@@ -25,7 +25,7 @@
   <li><strong>Scope 2 (Indirect Energy Emissions):</strong> Purchased grid electricity, heating, and cooling consumed on campus.</li>
   <li><strong>Scope 3 (Value Chain Emissions):</strong> Business travel, student commuting, paper usage, municipal water supply, and waste disposal.</li>
 </ul>
-💡 <em>Tip: Calculate your exact Scope 1-3 footprint in our <a href="calculator.html">Carbon Calculator</a>!</em>`
+💡 <em>Tip: Calculate your exact Scope 1-3 footprint in our <a href="/calculator">Carbon Calculator</a>!</em>`
         },
         {
             id: 'electricity-calc',

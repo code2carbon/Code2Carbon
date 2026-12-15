@@ -1,0 +1,566 @@
+/* ==========================================================================
+   Workspace flow pages (onboarding, join, workspace) – extends team/team-ui.css.
+   Everything is scoped under .team-page so it shares the same tokens.
+   ========================================================================== */
+
+.team-page .ws-narrow {
+    max-width: 620px;
+    margin: 0 auto;
+}
+
+.team-page .ws-gate {
+    padding-top: 150px;
+}
+
+.team-page .ws-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.team-page .ws-col {
+    display: grid;
+    gap: 24px;
+}
+
+/* ---------- Path chooser (onboarding) ---------- */
+.team-page .ws-paths {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.team-page .ws-path {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 14px;
+    padding: 18px;
+    font: inherit;
+    text-align: left;
+    color: var(--cp-text);
+    background: var(--cp-surface);
+    border: 1px solid var(--cp-border-strong);
+    border-radius: 16px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.team-page .ws-path:hover {
+    border-color: var(--cp-accent);
+}
+
+.team-page .ws-path.active {
+    background: var(--cp-accent-soft);
+    border-color: var(--cp-accent);
+    box-shadow: 0 0 0 3px var(--cp-ring);
+}
+
+.team-page .ws-path-icon {
+    grid-row: span 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    color: var(--cp-accent-strong);
+    background: var(--cp-accent-soft);
+    border-radius: 12px;
+}
+
+.team-page .ws-path strong {
+    font-size: 0.98rem;
+    color: var(--cp-ink);
+}
+
+.team-page .ws-path span:last-child {
+    font-size: 0.83rem;
+    line-height: 1.45;
+    color: var(--cp-muted);
+}
+
+/* ---------- Forms ---------- */
+.team-page .ws-form {
+    display: grid;
+    gap: 26px;
+}
+
+.team-page .ws-fieldset {
+    display: grid;
+    gap: 14px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+.team-page .ws-fieldset legend {
+    padding: 0;
+    margin-bottom: 14px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--cp-accent-strong);
+}
+
+.team-page .ws-fieldset legend small {
+    margin-left: 6px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cp-muted);
+}
+
+.team-page .ws-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.team-page .ws-row-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.team-page .tm-field em {
+    font-style: normal;
+    color: var(--cp-danger);
+}
+
+.team-page .tm-field input[readonly] {
+    color: var(--cp-muted);
+    background: var(--cp-surface-2);
+}
+
+.team-page .tm-field.has-error input,
+.team-page .tm-field.has-error select {
+    border-color: var(--cp-danger);
+}
+
+.team-page .ws-field-error {
+    font-size: 0.78rem;
+    color: var(--cp-danger);
+}
+
+/* Period list in the reporting-period dialog */
+.team-page .ws-period-list {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 4px;
+    padding: 0;
+    list-style: none;
+}
+
+.team-page .ws-period-list button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    font: inherit;
+    text-align: left;
+    color: var(--cp-ink);
+    background: var(--cp-surface);
+    border: 1px solid var(--cp-border);
+    border-radius: 12px;
+    cursor: pointer;
+}
+
+.team-page .ws-period-list button.active {
+    border-color: var(--cp-accent-strong);
+    box-shadow: 0 0 0 1px var(--cp-accent-strong);
+}
+
+.team-page .ws-period-list small {
+    color: var(--cp-muted);
+}
+
+.team-page .tm-link-btn {
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--cp-accent-strong);
+    text-decoration: underline;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.team-page button.ws-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.team-page .ws-card-action {
+    margin-left: auto;
+}
+
+.team-page .ws-logo {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    border-radius: 10px;
+    border: 1px solid var(--cp-border);
+    background: #fff;
+}
+
+.team-page .ws-hint {
+    font-size: 0.78rem;
+    color: var(--cp-muted);
+}
+
+/* ---------- Institution uploads ---------- */
+.team-page .ws-upload input[type="file"] {
+    padding: 10px;
+    font-size: 0.82rem;
+}
+
+.team-page .ws-upload-preview {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    min-height: 58px;
+    border: 1px solid var(--cp-border);
+    border-radius: 12px;
+    background: var(--cp-surface-2);
+}
+
+.team-page .ws-upload-preview img {
+    width: 56px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.team-page .ws-upload-preview .tm-icon-btn {
+    margin-left: auto;
+}
+
+.team-page .ws-upload-name {
+    font-size: 0.85rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- Invitation cards ---------- */
+.team-page .ws-invite {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    background: var(--cp-accent-soft);
+    border: 1px solid var(--cp-border-accent);
+    border-radius: 14px;
+}
+
+.team-page .ws-invite + .ws-invite {
+    margin-top: 10px;
+}
+
+.team-page .ws-invite-main {
+    flex: 1 1 240px;
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.team-page .ws-invite-main strong {
+    font-size: 1rem;
+    color: var(--cp-ink);
+}
+
+.team-page .ws-invite-main span {
+    font-size: 0.83rem;
+    color: var(--cp-muted);
+}
+
+.team-page .ws-invite-hero {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 8px 0 18px;
+    text-align: center;
+}
+
+.team-page .ws-invite-hero h3 {
+    margin: 0;
+    font-size: 1.35rem;
+    color: var(--cp-ink);
+}
+
+.team-page .ws-invite-hero p {
+    margin: 0;
+    max-width: 440px;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--cp-muted);
+}
+
+.team-page .ws-facts {
+    display: grid;
+    gap: 0;
+    margin: 0 0 20px;
+    border: 1px solid var(--cp-border);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.team-page .ws-facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 16px;
+    font-size: 0.87rem;
+}
+
+.team-page .ws-facts > div + div {
+    border-top: 1px solid var(--cp-border);
+}
+
+.team-page .ws-facts dt {
+    color: var(--cp-muted);
+}
+
+.team-page .ws-facts dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+    color: var(--cp-ink);
+    overflow-wrap: anywhere;
+}
+
+.team-page .ws-actions {
+    display: grid;
+    gap: 10px;
+}
+
+/* ---------- Access levels (invite dialog) ---------- */
+.team-page .ws-levels {
+    display: grid;
+    gap: 8px;
+}
+
+/* ---------- Quick actions ---------- */
+.team-page .ws-quick {
+    display: grid;
+    gap: 10px;
+}
+
+.team-page .ws-quick a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    color: var(--cp-text);
+    text-decoration: none;
+    background: var(--cp-surface-2);
+    border: 1px solid var(--cp-border);
+    border-radius: 14px;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.team-page .ws-quick a:hover {
+    background: var(--cp-accent-soft);
+    border-color: var(--cp-border-accent);
+}
+
+.team-page .ws-quick-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    color: var(--cp-accent-strong);
+    background: var(--cp-accent-soft);
+    border-radius: 10px;
+}
+
+.team-page .ws-quick-text {
+    flex: 1;
+    display: grid;
+    gap: 2px;
+}
+
+.team-page .ws-quick-text strong {
+    font-size: 0.92rem;
+    color: var(--cp-ink);
+}
+
+.team-page .ws-quick-text span {
+    font-size: 0.8rem;
+    color: var(--cp-muted);
+}
+
+.team-page .ws-quick a > svg:last-child {
+    color: var(--cp-muted);
+}
+
+/* ---------- Access table ---------- */
+.team-page .ws-access {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.team-page .ws-access li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 4px;
+}
+
+.team-page .ws-access li + li {
+    border-top: 1px solid var(--cp-border);
+}
+
+.team-page .ws-access-name {
+    display: grid;
+    gap: 1px;
+}
+
+.team-page .ws-access-name strong {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--cp-ink);
+}
+
+.team-page .ws-access-name span {
+    font-size: 0.74rem;
+    color: var(--cp-muted);
+}
+
+.team-page .ws-role-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 0.88rem;
+    color: var(--cp-muted);
+}
+
+/* ---------- Activity feed ---------- */
+.team-page .ws-feed {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.team-page .ws-feed li {
+    position: relative;
+    display: grid;
+    gap: 2px;
+    padding: 0 0 18px 22px;
+}
+
+.team-page .ws-feed li::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 2px;
+    width: 9px;
+    height: 9px;
+    background: var(--cp-accent);
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px var(--cp-accent-soft);
+}
+
+.team-page .ws-feed li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 20px;
+    bottom: 2px;
+    left: 6px;
+    width: 1px;
+    background: var(--cp-border-strong);
+}
+
+.team-page .ws-feed li span {
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--cp-text);
+}
+
+.team-page .ws-feed li time {
+    font-size: 0.75rem;
+    color: var(--cp-muted);
+}
+
+/* ---------- Profile facts ---------- */
+.team-page .ws-profile {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+    margin: 0;
+}
+
+.team-page .ws-profile dt {
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--cp-muted);
+}
+
+.team-page .ws-profile dd {
+    margin: 2px 0 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--cp-ink);
+    overflow-wrap: anywhere;
+}
+
+/* Org switcher inside the dark context bar */
+.team-page .ws-switch {
+    padding: 7px 12px;
+    font: inherit;
+    font-size: 0.82rem;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.team-page .ws-switch option {
+    color: #0f1f1a;
+}
+
+.team-page .ws-link-row {
+    margin-top: 14px;
+    font-size: 0.85rem;
+    text-align: center;
+    color: var(--cp-muted);
+}
+
+.team-page .ws-link-row a {
+    font-weight: 600;
+    color: var(--cp-accent-strong);
+}
+
+@media (max-width: 900px) {
+    .team-page .ws-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .team-page .ws-paths,
+    .team-page .ws-row,
+    .team-page .ws-row-3,
+    .team-page .ws-profile {
+        grid-template-columns: 1fr;
+    }
+
+    .team-page .ws-gate {
+        padding-top: 120px;
+    }
+}

@@ -15,8 +15,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/*
+          Some browser extensions (Edge form autofill, Bitdefender, password managers) add attributes
+          such as fdprocessedid to inputs and buttons before React hydrates, which React reports as a
+          hydration mismatch. Strip them as they appear, during page start-up only.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var A=['fdprocessedid','bis_skin_checked','bis_register','__processed'];var clean=function(el){for(var i=0;i<A.length;i++){if(el.hasAttribute&&el.hasAttribute(A[i]))el.removeAttribute(A[i]);}};var sweep=function(){var sel=A.map(function(a){return '['+a+']';}).join(',');document.querySelectorAll(sel).forEach(clean);};var mo=new MutationObserver(function(list){for(var i=0;i<list.length;i++){var m=list[i];if(m.type==='attributes')clean(m.target);else m.addedNodes.forEach(function(n){if(n.nodeType===1){clean(n);n.querySelectorAll&&n.querySelectorAll(A.map(function(a){return '['+a+']';}).join(',')).forEach(clean);}});}});mo.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:A});document.addEventListener('DOMContentLoaded',sweep);setTimeout(function(){sweep();mo.disconnect();},10000);})();`,
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
@@ -26,7 +36,7 @@ export default function RootLayout({
         {/* Load original Code2Carbon styles.css from public */}
         <link rel="stylesheet" href="/styles.css" />
       </head>
-      <body>{children}</body>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

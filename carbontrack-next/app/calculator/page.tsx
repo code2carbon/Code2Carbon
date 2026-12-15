@@ -2,9 +2,66 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { AccountNav, Gate, I, SiteNavLinks, useSignedIn } from '@/components/workspace-ui';
+import { getSession, useDb } from '@/lib/workspace';
 import './calculator-ui.css';
+import '../team/team-ui.css';
+import '../workspace-ui.css';
+
+/** Hidden inputs (fixed elements; legacy scripts keep references) filled from the active institute. */
+const INSTITUTION_FIELDS = [
+  'org-name', 'org-address', 'org-contact', 'org-email', 'org-total-area', 'org-builtup-area', 'org-population',
+  'inst-num-students', 'inst-num-faculty-staff', 'org-lat', 'org-lng', 'org-elevation', 'org-website', 'org-google-maps',
+] as const;
+
+function InstitutionData() {
+  const org = getSession(useDb())?.active?.org;
+
+  useEffect(() => {
+    const str = (v: string | number | null | undefined) => (v === null || v === undefined ? '' : String(v));
+    const values: Record<(typeof INSTITUTION_FIELDS)[number], string> = {
+      'org-name': str(org?.name),
+      'org-address': str(org?.address),
+      'org-contact': str(org?.contactPhone),
+      'org-email': str(org?.contactEmail),
+      'org-total-area': str(org?.campusArea),
+      'org-builtup-area': str(org?.builtUpArea),
+      'org-population': str(org?.totalPopulation),
+      'inst-num-students': str(org?.studentCount),
+      'inst-num-faculty-staff': str(org?.facultyCount),
+      'org-lat': str(org?.latitude),
+      'org-lng': str(org?.longitude),
+      'org-elevation': str(org?.elevation),
+      'org-website': str(org?.website),
+      'org-google-maps': str(org?.mapsLink),
+    };
+    for (const id of INSTITUTION_FIELDS) {
+      const el = document.getElementById(id) as HTMLInputElement | null;
+      if (el) el.value = values[id];
+    }
+    for (const [id, src] of [['logo-preview-img', org?.logo], ['photo-preview-img', org?.photo]] as const) {
+      const img = document.getElementById(id);
+      if (src) img?.setAttribute('src', src);
+      else img?.removeAttribute('src');
+    }
+  }, [org]);
+
+  return (
+    <div hidden aria-hidden="true">
+      {INSTITUTION_FIELDS.map((id) => (
+        <input key={id} type="hidden" id={id} />
+      ))}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img id="logo-preview-img" alt="" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img id="photo-preview-img" alt="" />
+    </div>
+  );
+}
 
 export default function CalculatorPage() {
+  const storeReady = useDb() !== null;
+  const signedIn = useSignedIn();
   useEffect(() => {
     let cancelled = false;
 
@@ -32,12 +89,20 @@ export default function CalculatorPage() {
       });
     };
 
-    (window as any).CODE2CARBON_CONFIG = {
-      SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-      SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
-    };
+    const defaultSupabaseUrl = 'https://ifwnhzjfwluqjhsfykbw.supabase.co';
+    const defaultSupabaseAnonKey = 'sb_publishable_dDgGIa04mh20YFU1PbGSsw_M0l6mfjG';
+
+    type Code2CarbonConfig = { SUPABASE_URL?: string; SUPABASE_ANON_KEY?: string };
+    const win = window as Window & { CODE2CARBON_CONFIG?: Code2CarbonConfig };
 
     const loadAll = async () => {
+      // Load the static config first, then let env vars take precedence over it.
+      await loadScript('/js/config.js');
+      win.CODE2CARBON_CONFIG = {
+        SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || win.CODE2CARBON_CONFIG?.SUPABASE_URL || defaultSupabaseUrl,
+        SUPABASE_ANON_KEY:
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || win.CODE2CARBON_CONFIG?.SUPABASE_ANON_KEY || defaultSupabaseAnonKey,
+      };
       await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
       await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');
       await loadScript('/js/script.js');
@@ -73,18 +138,12 @@ export default function CalculatorPage() {
           </Link>
 
           <nav className="nav-menu" id="nav-menu">
-            <Link href="/#home" className="nav-link">Home</Link>
-            <Link href="/#about" className="nav-link">About</Link>
-            <Link href="/#methodology" className="nav-link">Methodology</Link>
-            <Link href="/#features" className="nav-link">Features</Link>
-            <Link href="/calculator" className="nav-link active">Calculator</Link>
-            <Link href="/#planner" className="nav-link">Planner</Link>
-            <Link href="/#privacy" className="nav-link">Privacy</Link>
-            <Link href="/#login" className="nav-btn-login-mobile">Login</Link>
+            <SiteNavLinks current="calculator" />
+            <AccountNav mobile />
           </nav>
 
           <div className="nav-actions">
-            <Link href="/#login" className="btn-login-nav" id="login-nav-trigger">Login</Link>
+            <AccountNav />
             <button className="hamburger-toggle" id="hamburger-toggle" aria-label="Toggle Menu">
               <span></span>
               <span></span>
@@ -94,8 +153,25 @@ export default function CalculatorPage() {
         </div>
       </header>
 
+      {/* Calculator is for signed-in users. The markup below stays mounted (legacy scripts wire it once) and is only hidden. */}
+      {storeReady && !signedIn && (
+        <div className="team-page">
+          <Gate
+            icon={I.lock}
+            title="Sign in to use the calculator"
+            message="Create an account or sign in to measure your institution's emissions and generate reports."
+            action={
+              <div className="tm-modal-foot">
+                <Link className="tm-btn tm-btn-outline" href="/login?next=/calculator">Sign in</Link>
+                <Link className="tm-btn tm-btn-primary" href="/signup">Create account</Link>
+              </div>
+            }
+          />
+        </div>
+      )}
+
       {/* Scoped wrapper for all calculator page UI styles (see calculator-ui.css) */}
-      <div className="calc-page">
+      <div className="calc-page" hidden={!signedIn}>
 
         {/* Page Title / Hero Area */}
         <section className="calculator-hero-section">
@@ -112,133 +188,9 @@ export default function CalculatorPage() {
           <div className="container">
             <div className="calculator-layout-wrapper">
 
-              {/* 1. Institution Details Card */}
-              <div className="calc-card org-details-card scroll-reveal">
-                <div className="org-details-header">
-                  <div className="org-details-title-row">
-                    <span className="org-details-icon">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
-                        <line x1="9" y1="22" x2="9" y2="16"></line>
-                        <line x1="15" y1="22" x2="15" y2="16"></line>
-                        <line x1="12" y1="16" x2="12" y2="22"></line>
-                        <path d="M12 8h.01"></path>
-                        <path d="M9 12h.01"></path>
-                        <path d="M15 12h.01"></path>
-                      </svg>
-                    </span>
-                    <h3>Institution Details</h3>
-                  </div>
-                  <p className="org-details-subtitle">Enter your institution information for comprehensive reporting</p>
-                </div>
-                <div className="calc-card-body">
-                  <div className="calculator-form-grid">
-                    <div className="form-control">
-                      <label htmlFor="org-name">Institution Name</label>
-                      <input type="text" id="org-name" placeholder="Enter institution name" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-address">Address</label>
-                      <input type="text" id="org-address" placeholder="Enter address" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-contact">Contact Number</label>
-                      <input type="text" id="org-contact" placeholder="+91 Enter 10-digit number" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-email">Email</label>
-                      <input type="email" id="org-email" placeholder="Enter valid email address (e.g., info@college.edu)" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-total-area">Campus Area (acres)</label>
-                      <input type="number" id="org-total-area" placeholder="Enter campus area in acres" min="0" step="any" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-builtup-area">Built-up Area (m²)</label>
-                      <input type="number" id="org-builtup-area" placeholder="Enter built-up area in m²" min="0" step="any" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-population">Total Population</label>
-                      <input type="number" id="org-population" placeholder="Enter total population" min="0" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="inst-num-students">Number of Students</label>
-                      <input type="number" id="inst-num-students" placeholder="Enter total students" min="0" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="inst-num-faculty-staff">Number of Faculty &amp; Staff</label>
-                      <input type="number" id="inst-num-faculty-staff" placeholder="Enter faculty and staff count" min="0" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-lat">Latitude</label>
-                      <input type="number" id="org-lat" placeholder="Enter latitude" step="any" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-lng">Longitude</label>
-                      <input type="number" id="org-lng" placeholder="Enter longitude" step="any" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-elevation">Elevation (m)</label>
-                      <input type="number" id="org-elevation" placeholder="Enter elevation" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-website">Website Details</label>
-                      <input type="url" id="org-website" placeholder="Enter website URL (e.g., https://college.edu)" />
-                    </div>
-                    <div className="form-control">
-                      <label htmlFor="org-google-maps">Google Location Link</label>
-                      <input type="url" id="org-google-maps" placeholder="Enter Google Maps location link" />
-                    </div>
-
-                    {/* File uploads */}
-                    <div style={{gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px', marginTop: '15px'}}>
-                      <div className="form-control file-upload-control" style={{margin: 0}}>
-                        <label>Logo Upload</label>
-                        <div className="custom-file-upload">
-                          <input type="file" id="org-logo-file" accept="image/*" />
-                          <div className="upload-placeholder" id="logo-placeholder">
-                            <span className="upload-icon">📁</span>
-                            <span className="upload-text">Choose Logo</span>
-                          </div>
-                          <div className="logo-preview-container" id="logo-preview-box" style={{display: 'none'}}>
-                            <img id="logo-preview-img" alt="Logo Preview" />
-                            <button className="remove-preview-btn" id="btn-remove-logo" type="button">&times;</button>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="form-control file-upload-control" style={{margin: 0}}>
-                        <label>College Photo</label>
-                        <div className="custom-file-upload">
-                          <input type="file" id="org-photo-file" accept="image/*" />
-                          <div className="upload-placeholder" id="photo-placeholder">
-                            <span className="upload-icon">📷</span>
-                            <span className="upload-text">Choose Photo</span>
-                          </div>
-                          <div className="photo-preview-container" id="photo-preview-box" style={{display: 'none'}}>
-                            <img id="photo-preview-img" alt="College Photo Preview" />
-                            <button className="remove-preview-btn" id="btn-remove-photo" type="button">&times;</button>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="form-control file-upload-control" style={{margin: 0}}>
-                        <label>Campus Layout Plan</label>
-                        <div className="custom-file-upload">
-                          <input type="file" id="org-layout-file" accept="image/*,application/pdf" />
-                          <div className="upload-placeholder" id="layout-placeholder">
-                            <span className="upload-icon">🗺️</span>
-                            <span className="upload-text">Choose Layout</span>
-                          </div>
-                          <div className="layout-preview-container" id="layout-preview-box" style={{display: 'none'}}>
-                            <span className="file-icon">📄</span>
-                            <span id="layout-file-name" className="file-name-label">Layout File</span>
-                            <button className="remove-preview-btn" id="btn-remove-layout" type="button">&times;</button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              {/* Institution details now come from the registered institute (Institute → Register).
+                  Hidden fields keep the IDs calculator.js / report-generator.js read. */}
+              <InstitutionData />
 
               {/* Calculator Category Sub-Navigation Bar */}
               <div className="calculator-subnav-wrapper" id="calc-subnav-wrapper" style={{marginTop: '15px'}}>
@@ -991,10 +943,10 @@ export default function CalculatorPage() {
           <div className="footer-bottom">
             <div>&copy; 2026 Code2Carbon Platform. Developed for the Environmental Sciences Research Project. All rights reserved.</div>
             <div className="footer-socials">
-              <a href="#" aria-label="Github Link">
+              <a href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="Github Link">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
               </a>
-              <a href="#" aria-label="Twitter Link">
+              <a href="https://x.com" target="_blank" rel="noopener noreferrer" aria-label="Twitter Link">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"></path></svg>
               </a>
             </div>

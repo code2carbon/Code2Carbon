@@ -1,0 +1,75 @@
+/* Signup page – extends the homepage login styles in ../home-ui.css. */
+
+.signup-page .signup-section {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding: 60px 0;
+}
+
+.signup-page .login-header .logo {
+    display: inline-flex;
+}
+
+/* home-ui.css only styles email/password inputs; match the name field to them. */
+.signup-page .login-form input[type="text"] {
+    width: 100%;
+    padding: 13px 16px;
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+    color: var(--hp-ink);
+    background: var(--hp-surface);
+    border: 1px solid var(--hp-line);
+    border-radius: 12px;
+    box-shadow: var(--hp-shadow-sm);
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.signup-page .login-form input[type="text"]:focus {
+    border-color: var(--hp-green);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+}
+
+.signup-page .form-control {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.signup-page .form-control.has-error input {
+    border-color: #ef4444;
+}
+
+.signup-page .form-control.has-error input:focus {
+    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.16);
+}
+
+.signup-page .field-error {
+    font-size: 0.8rem;
+    color: #dc2626;
+}
+
+.signup-page .login-form .btn-block {
+    margin-top: 4px;
+}
+
+.signup-page a.btn-block {
+    display: flex;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.signup-page .signup-back {
+    text-align: center;
+    margin-top: 12px;
+    font-size: 0.85rem;
+}
+
+.signup-page .signup-back a {
+    color: var(--hp-muted);
+}
+
+.signup-page .signup-back a:hover {
+    color: var(--hp-green-strong);
+}
