@@ -1,20 +1,26 @@
 'use client';
 
 /*
- * Local workspace store — accounts, organizations, memberships and invitations.
+ * Workspace store — accounts, institutions, memberships, reporting periods, invitations and
+ * module permissions, backed by the Flutter app's Supabase project (same database, same rules).
  *
- * Stands in for the Supabase backend until the web app is wired to it. Every rule
- * mirrors the Flutter app's RPCs (App/code2carbon-app/supabase/migrations/):
- *   - createOrganization  ≈ institution + initial reporting period, creator becomes owner
- *   - createInvitation    ≈ create_staff_invitation  (owner → admin/editor/viewer, admin → editor/viewer,
- *                                                     single-use token, only its SHA-256 hash is stored)
- *   - acceptInvitation    ≈ accept_institution_invitation (signed-in email must match the invite)
- *   - pendingInvitesFor   ≈ get_my_pending_invitations
- * State lives in localStorage, so it is per-browser and for demo use only.
+ *   Auth                     supabase.auth (signUp with full_name, signInWithPassword, recovery OTP)
+ *   createOrganization       create_institution_with_period RPC (creator becomes Owner)
+ *   updateOrganization       institutions update (Owner / Admin, RLS)
+ *   createPeriod             reporting_periods insert (overlaps rejected by the database)
+ *   members                  get_institution_members_details RPC, institution_members update
+ *   permissions              get_my_module_permissions RPC, institution_member_permissions upsert/delete
+ *   invitations              create_staff_invitation / accept_institution_invitation /
+ *                            get_my_pending_invitations RPCs, institution_invitations
+ *
+ * Pages read a cached snapshot (`useDb`) that is reloaded from Supabase after sign-in and after
+ * every change. Only UI choices (active institution / period) and the not-yet-uploaded logo,
+ * campus photo and layout plan are kept in this browser.
  */
 
 import { useSyncExternalStore } from 'react';
-import { DEMO_ACCOUNT, DEMO_MODE, fillDemoInstitution, seedDemoInvitation, seedDemoTeam } from '@/demo/demo';
+import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { DEMO_ACCOUNT, DEMO_MODE } from '@/demo/demo';
 
 export { DEMO_MODE };
 
@@ -79,9 +85,8 @@ export const ORG_TYPES = [
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/* Demo mode (demo/demo.ts): no validation, nothing saved, sample data. Off = Flutter-like validation. */
+/* Demo mode (demo/demo.ts) is off while the site runs on the app's Supabase project. */
 export const DEMO_EMAIL = DEMO_ACCOUNT.email;
-const DEMO_NAME = DEMO_ACCOUNT.name;
 
 /* ---------- Validators (ported from auth_service.dart, institution_service.dart, member_service.dart) ---------- */
 
@@ -160,16 +165,15 @@ export const validateInviteToken = (v: string): Check => {
   return null;
 };
 
-/** Throws the first validation error. Skipped entirely in demo mode. */
+/** Throws the first validation error. */
 const check = (...results: Check[]) => {
-  if (DEMO_MODE) return;
   const err = results.find(Boolean);
   if (err) fail(err);
 };
 
 /* ---------- Data model ---------- */
 
-export type Account = { id: string; name: string; email: string; passwordHash: string; salt: string; createdAt: string };
+export type Account = { id: string; name: string; email: string; createdAt: string };
 
 export type Organization = {
   id: string;
@@ -188,11 +192,7 @@ export type Organization = {
   studentCount: number | null;
   facultyCount: number | null;
   totalPopulation: number | null;
-  /* Institution details also used by the calculator's report (all optional). */
-  latitude?: string;
-  longitude?: string;
-  elevation?: string;
-  mapsLink?: string;
+  /* Kept in this browser until uploads go to the app's `institution-assets` storage bucket. */
   logo?: string | null; // data URL
   photo?: string | null; // data URL
   layoutName?: string | null;
@@ -219,94 +219,352 @@ export type Invitation = {
   orgId: string;
   email: string;
   role: InviteRole;
-  tokenHash: string;
   status: InviteStatus;
-  invitedBy: string;
+  invitedBy: string | null;
   createdAt: string;
   expiresAt: string;
   acceptedAt: string | null;
 };
+
+/** An invitation waiting for the signed-in account (get_my_pending_invitations). */
+export type PendingInvite = { id: string; orgId: string; orgName: string; role: InviteRole; expiresAt: string; createdAt: string };
 
 export type Activity = { id: string; orgId: string; actorId: string; message: string; at: string };
 
 export type WorkspaceDb = DB;
 
 type DB = {
-  v: 1;
   accounts: Account[];
   orgs: Organization[];
   periods: Period[];
   memberships: Membership[];
   invitations: Invitation[];
-  overrides: Record<string, Matrix>; // keyed by membership id
+  overrides: Record<string, Matrix>; // custom module access, keyed by membership id
+  myPerms: Record<string, Matrix>; // effective permissions of the signed-in user, keyed by org id
+  myInvites: PendingInvite[];
   activity: Activity[];
   session: { userId: string } | null;
   activeOrg: Record<string, string>; // userId -> orgId
   activePeriod: Record<string, string>; // `${userId}:${orgId}` -> periodId
-  resets: PasswordReset[]; // pending recovery codes (stand-in for Supabase recovery OTP emails)
 };
 
-type PasswordReset = { email: string; codeHash: string; expiresAt: string };
-
-const KEY = 'c2c.workspace.v2'; // v1 held the old auto-created demo workspace
 const EMPTY: DB = {
-  v: 1,
   accounts: [],
   orgs: [],
   periods: [],
   memberships: [],
   invitations: [],
   overrides: {},
+  myPerms: {},
+  myInvites: [],
   activity: [],
   session: null,
   activeOrg: {},
   activePeriod: {},
-  resets: [],
+};
+
+/* ---------- Supabase client ---------- */
+
+let client: SupabaseClient | null = null;
+
+/** The browser Supabase client for the app's project (also used by the calculator scripts). */
+export const supabase = (): SupabaseClient => {
+  if (client) return client;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) fail('Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local.');
+  client = createClient(url!, key!);
+  return client;
 };
 
 /* ---------- Store plumbing ---------- */
 
-let cacheRaw: string | null | undefined;
-let cacheDb: DB = EMPTY;
+let cacheDb: DB | null = null; // null until the first load finishes
 const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
 
-/* In demo mode the store lives in memory only, so every page refresh starts signed out and empty. */
-let memDb: DB = EMPTY;
+let started = false;
+let loadSeq = 0;
+let currentUser: User | null = null;
+let firstLoad: Promise<void> | null = null;
+let resolveFirstLoad: (() => void) | null = null;
 
-const read = (): DB => {
-  if (DEMO_MODE) return memDb;
-  const raw = localStorage.getItem(KEY);
-  if (raw !== cacheRaw) {
-    cacheRaw = raw;
-    try {
-      cacheDb = raw ? { ...EMPTY, ...(JSON.parse(raw) as DB) } : EMPTY;
-    } catch {
-      cacheDb = EMPTY;
-    }
-  }
+const start = () => {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+  firstLoad = new Promise((r) => (resolveFirstLoad = r));
+  // INITIAL_SESSION fires right away; later events follow sign-in, sign-out and token refresh.
+  // Supabase calls are deferred out of the callback, as the auth client requires.
+  supabase().auth.onAuthStateChange((event, session) => {
+    if (event === 'TOKEN_REFRESHED' && session?.user.id === currentUser?.id) return;
+    currentUser = session?.user ?? null;
+    setTimeout(() => void reload(), 0);
+  });
+};
+
+const read = (): DB | null => {
+  start();
   return cacheDb;
 };
 
-const write = (mutate: (db: DB) => void) => {
-  const db = structuredClone(read());
-  mutate(db);
-  if (DEMO_MODE) memDb = db;
-  else localStorage.setItem(KEY, JSON.stringify(db));
-  listeners.forEach((l) => l());
-};
-
 const subscribe = (cb: () => void) => {
+  start();
   listeners.add(cb);
-  const onStorage = (e: StorageEvent) => e.key === KEY && cb();
-  window.addEventListener('storage', onStorage);
   return () => {
     listeners.delete(cb);
-    window.removeEventListener('storage', onStorage);
   };
 };
 
-/** Snapshot of the store; `null` during server render and hydration. */
+/** Snapshot of the store; `null` during server render and until the first load from Supabase. */
 export const useDb = (): DB | null => useSyncExternalStore(subscribe, read, () => null);
+
+/* Browser-only preferences: which institution / period is open, and the not-yet-uploaded assets. */
+const PREF_ORG = (userId: string) => `c2c.activeOrg.${userId}`;
+const PREF_PERIOD = (userId: string, orgId: string) => `c2c.activePeriod.${userId}.${orgId}`;
+const ASSETS = (orgId: string) => `c2c.assets.${orgId}`;
+
+const pref = (key: string) => (typeof window === 'undefined' ? null : localStorage.getItem(key));
+const setPref = (key: string, value: string | null) => {
+  if (value === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, value);
+};
+
+type Assets = Pick<Organization, 'logo' | 'photo' | 'layoutName'>;
+const readAssets = (orgId: string): Assets => {
+  try {
+    return JSON.parse(pref(ASSETS(orgId)) ?? '{}') as Assets;
+  } catch {
+    return {};
+  }
+};
+const saveAssets = (orgId: string, a: Assets) => {
+  try {
+    setPref(ASSETS(orgId), JSON.stringify({ logo: a.logo ?? null, photo: a.photo ?? null, layoutName: a.layoutName ?? null }));
+  } catch {
+    // Images too large for this browser's storage: keep the institution saved without them.
+  }
+};
+
+/* ---------- Row mapping ---------- */
+
+type Row = Record<string, unknown>;
+const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+const numOrNull = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+
+const toOrg = (r: Row): Organization => ({
+  id: str(r.id),
+  name: str(r.name),
+  type: str(r.institution_type) || 'educational',
+  address: str(r.address),
+  city: str(r.city),
+  state: str(r.state),
+  country: str(r.country) || 'India',
+  pincode: str(r.pincode),
+  contactEmail: str(r.contact_email),
+  contactPhone: str(r.contact_phone),
+  website: str(r.website),
+  campusArea: numOrNull(r.campus_area),
+  builtUpArea: numOrNull(r.built_up_area),
+  studentCount: numOrNull(r.student_count),
+  facultyCount: numOrNull(r.faculty_count),
+  totalPopulation: numOrNull(r.total_population),
+  createdBy: str(r.created_by),
+  createdAt: str(r.created_at),
+  ...readAssets(str(r.id)),
+});
+
+const toPeriod = (r: Row): Period => ({
+  id: str(r.id),
+  orgId: str(r.institution_id),
+  name: str(r.name),
+  startDate: str(r.start_date),
+  endDate: str(r.end_date),
+});
+
+const toInvite = (r: Row): Invitation => ({
+  id: str(r.id),
+  orgId: str(r.institution_id),
+  email: str(r.email),
+  role: str(r.role) as InviteRole,
+  status: str(r.status) as InviteStatus,
+  invitedBy: r.invited_by ? str(r.invited_by) : null,
+  createdAt: str(r.created_at),
+  expiresAt: str(r.expires_at),
+  acceptedAt: r.accepted_at ? str(r.accepted_at) : null,
+});
+
+const toPerm = (r: Row): Perm => ({
+  canView: !!r.can_view,
+  canCreate: !!r.can_create,
+  canUpdate: !!r.can_update,
+  canDelete: !!r.can_delete,
+});
+
+/** Reads that RLS may refuse (e.g. an editor listing invitations) count as empty, as in the app. */
+const soft = async <T,>(p: PromiseLike<{ data: T | null; error: unknown }>, fallback: T): Promise<T> => {
+  try {
+    const { data, error } = await p;
+    return error || data === null ? fallback : data;
+  } catch {
+    return fallback;
+  }
+};
+
+/* ---------- Loading from Supabase ---------- */
+
+const reload = async () => {
+  const seq = ++loadSeq;
+  const user = currentUser;
+  const next = await load(user).catch((e) => {
+    console.error('Could not load the workspace from Supabase:', e);
+    return { ...EMPTY, session: user ? { userId: user.id } : null, accounts: user ? [selfAccount(user, '')] : [] };
+  });
+  if (seq !== loadSeq) return; // a newer load started meanwhile
+  cacheDb = next;
+  resolveFirstLoad?.();
+  resolveFirstLoad = null;
+  emit();
+};
+
+/** Reloads now and waits for it (used after sign-in and every change). */
+const refresh = async () => {
+  start();
+  const { data } = await supabase().auth.getSession();
+  currentUser = data.session?.user ?? null;
+  await reload();
+};
+
+const selfAccount = (user: User, fullName: string): Account => {
+  const email = norm(user.email ?? '');
+  const meta = (user.user_metadata?.full_name as string | undefined) ?? '';
+  return { id: user.id, email, name: fullName.trim() || meta.trim() || nameFromEmail(email), createdAt: user.created_at };
+};
+
+const load = async (user: User | null): Promise<DB> => {
+  if (!user) return { ...EMPTY };
+  const sb = supabase();
+
+  const [profile, myRows, myInvites] = await Promise.all([
+    soft(sb.from('profiles').select('full_name').eq('id', user.id).maybeSingle(), null as Row | null),
+    soft(
+      sb
+        .from('institution_members')
+        .select('id, institution_id, user_id, role, status, joined_at, invited_by, institutions(*)')
+        .eq('user_id', user.id)
+        .order('joined_at', { ascending: true }),
+      [] as Row[],
+    ),
+    soft(sb.rpc('get_my_pending_invitations'), [] as Row[]),
+  ]);
+
+  const me = selfAccount(user, str(profile?.full_name));
+  const toMembership = (r: Row): Membership => ({
+    id: str(r.id ?? r.membership_id),
+    orgId: str(r.institution_id),
+    userId: str(r.user_id),
+    role: str(r.role) as Role,
+    active: str(r.status) === 'active',
+    invitedBy: r.invited_by ? str(r.invited_by) : null,
+    joinedAt: str(r.joined_at),
+  });
+
+  const orgs = myRows.map((r) => r.institutions as Row | null).filter((r): r is Row => !!r).map(toOrg);
+  const memberships = myRows.filter((r) => r.institutions).map(toMembership);
+  const activeOrgIds = memberships.filter((m) => m.active).map((m) => m.orgId);
+
+  const activeOrg: Record<string, string> = {};
+  const savedOrg = pref(PREF_ORG(user.id));
+  if (savedOrg) activeOrg[user.id] = savedOrg;
+  const chosen = activeOrgIds.includes(savedOrg ?? '') ? savedOrg! : activeOrgIds[0];
+
+  const periods = activeOrgIds.length
+    ? (
+        await soft(
+          sb
+            .from('reporting_periods')
+            .select('id, institution_id, name, start_date, end_date, status')
+            .in('institution_id', activeOrgIds)
+            .order('start_date', { ascending: false }),
+          [] as Row[],
+        )
+      ).map(toPeriod)
+    : [];
+
+  const activePeriod: Record<string, string> = {};
+  for (const orgId of activeOrgIds) {
+    const p = pref(PREF_PERIOD(user.id, orgId));
+    if (p) activePeriod[`${user.id}:${orgId}`] = p;
+  }
+
+  const db: DB = {
+    ...EMPTY,
+    accounts: [me],
+    orgs,
+    periods,
+    memberships,
+    myInvites: myInvites.map((r: Row) => ({
+      id: str(r.id),
+      orgId: str(r.institution_id),
+      orgName: str(r.institution_name) || 'Institution',
+      role: str(r.role) as InviteRole,
+      expiresAt: str(r.expires_at),
+      createdAt: str(r.created_at),
+    })),
+    session: { userId: user.id },
+    activeOrg,
+    activePeriod,
+  };
+  if (!chosen) return db;
+
+  // Details of the open institution: my permissions, its members, invitations and custom access.
+  const [permRows, memberRows, inviteRows] = await Promise.all([
+    soft(sb.rpc('get_my_module_permissions', { p_institution_id: chosen }), [] as Row[]),
+    soft(sb.rpc('get_institution_members_details', { p_institution_id: chosen }), [] as Row[]),
+    soft(
+      sb
+        .from('institution_invitations')
+        .select('id, institution_id, email, role, status, invited_by, expires_at, accepted_at, created_at')
+        .eq('institution_id', chosen)
+        .order('created_at', { ascending: false }),
+      [] as Row[],
+    ),
+  ]);
+
+  if (permRows.length) {
+    const mine = defaultMatrix(memberships.find((m) => m.orgId === chosen)?.role ?? 'viewer');
+    for (const r of permRows) if (r.module) mine[str(r.module)] = toPerm(r);
+    db.myPerms[chosen] = mine;
+  }
+
+  for (const r of memberRows) {
+    const m = toMembership(r);
+    if (!db.memberships.some((x) => x.id === m.id)) db.memberships.push(m);
+    if (m.userId !== me.id && !db.accounts.some((a) => a.id === m.userId))
+      db.accounts.push({ id: m.userId, name: str(r.full_name) || nameFromEmail(str(r.email)), email: norm(str(r.email)), createdAt: '' });
+    else if (m.userId === me.id && str(r.full_name)) me.name = str(r.full_name);
+  }
+
+  db.invitations = inviteRows.map(toInvite);
+
+  const orgMembershipIds = db.memberships.filter((m) => m.orgId === chosen).map((m) => m.id);
+  if (orgMembershipIds.length) {
+    const rows = await soft(
+      sb
+        .from('institution_member_permissions')
+        .select('membership_id, module, can_view, can_create, can_update, can_delete')
+        .in('membership_id', orgMembershipIds),
+      [] as Row[],
+    );
+    for (const r of rows) {
+      const id = str(r.membership_id);
+      const m = db.memberships.find((x) => x.id === id);
+      if (!m) continue;
+      db.overrides[id] ??= defaultMatrix(m.role);
+      db.overrides[id][str(r.module)] = toPerm(r);
+    }
+  }
+  return db;
+};
 
 /* ---------- Helpers ---------- */
 
@@ -315,23 +573,28 @@ const fail = (msg: string): never => {
   throw new WorkspaceError(msg);
 };
 
-const uid = () => crypto.randomUUID();
-const now = () => new Date().toISOString();
 const norm = (email: string) => email.trim().toLowerCase();
 
-const hex = (buf: ArrayBuffer | Uint8Array) =>
-  Array.from(buf instanceof Uint8Array ? buf : new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+const nameFromEmail = (email: string) => {
+  const local = email.split('@')[0].replace(/[._-]+/g, ' ').trim();
+  return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : 'User';
+};
 
-const sha256 = async (text: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+/** Turns a Supabase / Postgres error into the message shown to the user. */
+const dbFail = (error: { message?: string; code?: string } | null | undefined, fallback: string): never => {
+  const msg = error?.message ?? '';
+  if (/row-level security|permission denied/i.test(msg) || error?.code === '42501') return fail('You do not have permission to do this.');
+  if (/overlap/i.test(msg)) return fail('Reporting period dates overlap an existing period.');
+  if (/failed to fetch|network/i.test(msg)) return fail('Network error. Please check your internet connection.');
+  return fail(msg || fallback);
+};
 
-const randomHex = (bytes: number) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
-
-const demoHelpers = { uid: () => uid(), now: () => now() };
-
-const log = (db: DB, orgId: string, actorId: string, message: string) =>
-  db.activity.push({ id: uid(), orgId, actorId, message, at: now() });
-
-const nameOf = (db: DB, userId: string) => db.accounts.find((a) => a.id === userId)?.name ?? 'Someone';
+/** Current snapshot, waiting for the first load if the page has only just opened. */
+const ready = async (): Promise<DB> => {
+  start();
+  if (!cacheDb && firstLoad) await firstLoad;
+  return cacheDb ?? { ...EMPTY };
+};
 
 const sessionUser = (db: DB) => {
   const id = db.session?.userId;
@@ -341,15 +604,7 @@ const sessionUser = (db: DB) => {
 const activeMembership = (db: DB, userId: string, orgId: string) =>
   db.memberships.find((m) => m.orgId === orgId && m.userId === userId && m.active);
 
-/** Marks pending invitations past their expiry as expired. */
-const expireStale = (db: DB) => {
-  const t = Date.now();
-  db.invitations.forEach((i) => {
-    if (i.status === 'pending' && Date.parse(i.expiresAt) <= t) i.status = 'expired';
-  });
-};
-
-export const effectiveStatus = (inv: Invitation): InviteStatus =>
+export const effectiveStatus = (inv: Pick<Invitation, 'status' | 'expiresAt'>): InviteStatus =>
   inv.status === 'pending' && Date.parse(inv.expiresAt) <= Date.now() ? 'expired' : inv.status;
 
 /**
@@ -374,8 +629,8 @@ export const canManageOrg = (session: Session | null) => {
 export const canViewTeam = (db: DB | null, session: Session | null) =>
   !!db && !!session?.active && permissionsFor(db, session.active.membership).members?.canView !== false;
 
-/** `homePath` against the latest stored state (use right after signing in or up). */
-export const homePathNow = () => homePath(read());
+/** `homePath` against the latest loaded state (use right after signing in or up). */
+export const homePathNow = () => homePath(cacheDb);
 
 /** Accepts only same-site relative paths, so a `next` query parameter can't redirect off-site. */
 export const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : null);
@@ -414,12 +669,14 @@ export const getSession = (db: DB | null): Session | null => {
   return { user, memberships, active, lostAccess };
 };
 
-export const permissionsFor = (db: DB, m: Membership): Matrix => db.overrides[m.id] ?? defaultMatrix(m.role);
+/** Effective module access: the database's answer for yourself, otherwise custom access or role defaults. */
+export const permissionsFor = (db: DB, m: Membership): Matrix =>
+  (m.userId === db.session?.userId ? db.myPerms[m.orgId] : undefined) ?? db.overrides[m.id] ?? defaultMatrix(m.role);
 
-export const pendingInvitesFor = (db: DB, email: string) =>
-  db.invitations
-    .filter((i) => i.email === norm(email) && effectiveStatus(i) === 'pending')
-    .map((i) => ({ ...i, orgName: db.orgs.find((o) => o.id === i.orgId)?.name ?? 'Organization', inviterName: nameOf(db, i.invitedBy) }));
+/** Invitations for the signed-in account; `email` is kept for older callers (the database already filters by it). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const pendingInvitesFor = (db: DB, _email?: string) =>
+  db.myInvites.filter((i) => effectiveStatus({ status: 'pending', expiresAt: i.expiresAt }) === 'pending');
 
 export const orgMembers = (db: DB, orgId: string) =>
   db.memberships
@@ -435,188 +692,125 @@ export const orgInvitations = (db: DB, orgId: string) =>
     .map((i) => ({ ...i, status: effectiveStatus(i) }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+/** The app's database has no activity log table yet, so the feed stays empty. */
 export const orgActivity = (db: DB, orgId: string, limit = 12) =>
   db.activity
     .filter((a) => a.orgId === orgId)
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, limit);
 
-/** Public preview of an invitation by its token (what the invite link page shows before sign-in). */
-export const previewInvitation = async (token: string) => {
-  const db = read();
-  const hash = await sha256(token.trim());
-  const inv = db.invitations.find((i) => i.tokenHash === hash);
-  if (!inv) return null;
-  return {
-    orgId: inv.orgId,
-    email: inv.email,
-    role: inv.role,
-    status: effectiveStatus(inv),
-    expiresAt: inv.expiresAt,
-    orgName: db.orgs.find((o) => o.id === inv.orgId)?.name ?? 'Organization',
-    inviterName: nameOf(db, inv.invitedBy),
-  };
+/* ---------- Auth (auth_repository.dart) ---------- */
+
+const authMessage = (msg: string) => {
+  if (/invalid login credentials/i.test(msg)) return 'Invalid email or password. Please check your credentials.';
+  if (/email not confirmed/i.test(msg)) return 'Please confirm your email address first. Check your inbox for the confirmation link.';
+  if (/already registered|already exists/i.test(msg)) return 'An account with this email already exists. Please sign in.';
+  if (/rate limit|too many/i.test(msg)) return 'Too many attempts. Please wait a minute and try again.';
+  if (/failed to fetch|network/i.test(msg)) return 'Network error. Please check your internet connection.';
+  return msg || 'Authentication failed. Please try again.';
 };
 
-/* ---------- Auth ---------- */
-
+/** Creates the account. Returns whether Supabase wants the email confirmed before the first sign-in. */
 export const signUp = async (name: string, email: string, password: string) => {
-  const e = norm(email) || (DEMO_MODE ? DEMO_EMAIL : '');
-  if (DEMO_MODE) name = name.trim() || nameFromEmail(e);
-  const existing = read().accounts.find((a) => a.email === e);
-  if (existing && DEMO_MODE) {
-    write((db) => {
-      db.session = { userId: existing.id };
-    });
-    return;
-  }
-  check(validateFullName(name), validateEmail(e), validatePassword(password));
-  if (existing) fail('An account with this email already exists. Please sign in.');
-  const salt = randomHex(16);
-  const passwordHash = await sha256(salt + password);
-  write((db) => {
-    const id = uid();
-    db.accounts.push({ id, name: name.trim(), email: e, passwordHash, salt, createdAt: now() });
-    db.session = { userId: id };
-    if (DEMO_MODE) seedDemoInvitation(db, e, demoHelpers);
+  check(validateFullName(name), validateEmail(email), validatePassword(password));
+  const { data, error } = await supabase().auth.signUp({
+    email: norm(email),
+    password,
+    options: { data: { full_name: name.trim() }, emailRedirectTo: `${window.location.origin}/login` },
   });
-};
-
-const nameFromEmail = (email: string) => {
-  if (email === DEMO_EMAIL) return DEMO_NAME;
-  const local = email.split('@')[0].replace(/[._-]+/g, ' ').trim();
-  return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : DEMO_NAME;
+  if (error) fail(authMessage(error.message));
+  // Supabase hides existing emails behind a fake user with no identities.
+  if (data.user && data.user.identities?.length === 0) fail(authMessage('already registered'));
+  await refresh();
+  return { needsConfirmation: !data.session };
 };
 
 export const signIn = async (email: string, password: string) => {
-  if (DEMO_MODE) {
-    const e = norm(email) || DEMO_EMAIL;
-    const salt = randomHex(16);
-    const passwordHash = await sha256(salt + password);
-    write((db) => {
-      let acct = db.accounts.find((a) => a.email === e);
-      if (!acct) {
-        acct = { id: uid(), name: nameFromEmail(e), email: e, passwordHash, salt, createdAt: now() };
-        db.accounts.push(acct);
-        seedDemoInvitation(db, e, demoHelpers);
-      }
-      db.session = { userId: acct.id };
-    });
-    return;
-  }
   check(validateEmail(email), validatePassword(password));
-  const acct = read().accounts.find((a) => a.email === norm(email));
-  if (!acct || (await sha256(acct.salt + password)) !== acct.passwordHash)
-    fail('Invalid email or password. Please check your credentials.');
-  write((db) => {
-    db.session = { userId: acct!.id };
-  });
+  const { error } = await supabase().auth.signInWithPassword({ email: norm(email), password });
+  if (error) fail(authMessage(error.message));
+  await refresh();
 };
 
-export const signOut = () =>
-  write((db) => {
-    db.session = null;
-  });
+export const signOut = async () => {
+  await supabase().auth.signOut();
+  await refresh();
+};
 
-/* ---------- Password recovery (stand-in for Supabase resetPasswordForEmail + recovery OTP) ---------- */
+/* ---------- Password recovery (resetPasswordForEmail + recovery OTP, as in the app) ---------- */
 
-const RESET_MINUTES = 60;
-
-/**
- * Starts a password reset. The real app emails a recovery code; with no backend yet the code is
- * returned so the page can show it. Returns null when no account exists (the page shows the same
- * neutral message either way, so it does not reveal which emails are registered).
- */
-export const requestPasswordReset = async (email: string) => {
+/** Sends the recovery email. Returns no code: the code arrives by email. */
+export const requestPasswordReset = async (email: string): Promise<string | null> => {
   check(validateEmail(email));
-  const e = norm(email) || (DEMO_MODE ? DEMO_EMAIL : '');
-  if (!DEMO_MODE && !read().accounts.some((a) => a.email === e)) return null;
-  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
-  const codeHash = await sha256(code);
-  write((db) => {
-    db.resets = (db.resets ?? []).filter((r) => r.email !== e);
-    db.resets.push({ email: e, codeHash, expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000).toISOString() });
+  const { error } = await supabase().auth.resetPasswordForEmail(norm(email), {
+    redirectTo: `${window.location.origin}/forgot-password`,
   });
-  return code;
+  if (error) fail(authMessage(error.message));
+  return null;
 };
 
 /** Verifies the recovery code, sets the new password and signs the user in (verifyOTP + updateUser). */
 export const resetPassword = async (email: string, code: string, newPassword: string) => {
   check(validateEmail(email));
-  if (!DEMO_MODE && code.trim().length < 6) fail('Enter the recovery code from your email.');
+  if (code.trim().length < 6) fail('Enter the recovery code from your email.');
   check(validatePassword(newPassword));
-  const e = norm(email) || (DEMO_MODE ? DEMO_EMAIL : '');
-  const codeHash = await sha256(code.trim());
-  const reset = (read().resets ?? []).find((r) => r.email === e);
-  if (!DEMO_MODE && (!reset || reset.codeHash !== codeHash || Date.parse(reset.expiresAt) <= Date.now()))
-    fail('This reset link or code is invalid or has expired. Please request a new one.');
-  const salt = randomHex(16);
-  const passwordHash = await sha256(salt + newPassword);
-  write((db) => {
-    let acct = db.accounts.find((a) => a.email === e);
-    if (!acct && DEMO_MODE) {
-      acct = { id: uid(), name: nameFromEmail(e), email: e, passwordHash: '', salt: '', createdAt: now() };
-      db.accounts.push(acct);
-      seedDemoInvitation(db, e, demoHelpers);
-    }
-    if (!acct) return fail('Account not found.');
-    Object.assign(acct, { salt, passwordHash });
-    db.resets = db.resets.filter((r) => r.email !== e);
-    db.session = { userId: acct.id };
-  });
+  const sb = supabase();
+  const { error } = await sb.auth.verifyOtp({ email: norm(email), token: code.trim(), type: 'recovery' });
+  if (error) fail('This reset link or code is invalid or has expired. Please request a new one.');
+  const { error: upd } = await sb.auth.updateUser({ password: newPassword });
+  if (upd) fail(authMessage(upd.message));
+  await refresh();
 };
 
-export const switchOrganization = (orgId: string) =>
-  write((db) => {
-    const u = sessionUser(db);
-    if (!activeMembership(db, u.id, orgId)) fail('Selected institution membership is not active.');
-    db.activeOrg[u.id] = orgId;
-  });
+/* ---------- Institution / period choice (kept in this browser) ---------- */
+
+export const switchOrganization = async (orgId: string) => {
+  const db = await ready();
+  const u = sessionUser(db);
+  if (!activeMembership(db, u.id, orgId)) fail('Selected institution membership is not active.');
+  setPref(PREF_ORG(u.id), orgId);
+  await refresh();
+};
 
 /** Acknowledges the "access no longer active" notice by moving to an institution still available. */
-export const dismissLostAccess = () =>
-  write((db) => {
-    const u = sessionUser(db);
-    const next = db.memberships.find((m) => m.userId === u.id && m.active);
-    if (next) db.activeOrg[u.id] = next.orgId;
-    else delete db.activeOrg[u.id];
-  });
+export const dismissLostAccess = async () => {
+  const db = await ready();
+  const u = sessionUser(db);
+  const next = db.memberships.find((m) => m.userId === u.id && m.active);
+  setPref(PREF_ORG(u.id), next ? next.orgId : null);
+  await refresh();
+};
 
 /* ---------- Reporting periods (workspace_switcher_sheet.dart) ---------- */
 
-export const switchPeriod = (periodId: string) =>
-  write((db) => {
-    const u = sessionUser(db);
-    const p = db.periods.find((x) => x.id === periodId) ?? fail('Reporting period not found.');
-    if (!activeMembership(db, u.id, p.orgId)) fail('Selected institution membership is not active.');
-    db.activePeriod ??= {};
-    db.activePeriod[`${u.id}:${p.orgId}`] = p.id;
-  });
+export const switchPeriod = async (periodId: string) => {
+  const db = await ready();
+  const u = sessionUser(db);
+  const p = db.periods.find((x) => x.id === periodId) ?? fail('Reporting period not found.');
+  if (!activeMembership(db, u.id, p.orgId)) fail('Selected institution membership is not active.');
+  setPref(PREF_PERIOD(u.id, p.orgId), p.id);
+  cacheDb = { ...db, activePeriod: { ...db.activePeriod, [`${u.id}:${p.orgId}`]: p.id } };
+  emit();
+};
 
 /** Owners and Admins add a reporting period; it becomes the active one. Periods may not overlap. */
-export const createPeriod = (orgId: string, name: string, startDate: string, endDate: string) =>
-  write((db) => {
-    const u = sessionUser(db);
-    const me = activeMembership(db, u.id, orgId);
-    if (!me || (me.role !== 'owner' && me.role !== 'admin')) fail('Only Owners and Admins can create reporting periods.');
-    check(validateRequiredName(name, 'Reporting period name'), validatePeriodDates(startDate, endDate));
-    if (DEMO_MODE) {
-      // Blank fields: the year after the latest period.
-      const last = db.periods.filter((p) => p.orgId === orgId).map((p) => p.endDate).sort().at(-1);
-      const y = last ? Number(last.slice(0, 4)) : new Date().getFullYear();
-      startDate ||= `${y}-04-01`;
-      endDate ||= `${y + 1}-03-31`;
-      name = name.trim() || `FY ${startDate.slice(0, 4)}-${endDate.slice(2, 4)}`;
-    } else {
-      const clash = db.periods.find((p) => p.orgId === orgId && p.startDate <= endDate && startDate <= p.endDate);
-      if (clash) fail(`This period overlaps "${clash.name}". Reporting periods cannot overlap.`);
-    }
-    const id = uid();
-    db.periods.push({ id, orgId, name: name.trim(), startDate, endDate });
-    db.activePeriod ??= {};
-    db.activePeriod[`${u.id}:${orgId}`] = id;
-    log(db, orgId, u.id, `${u.name} created reporting period ${name.trim()}.`);
-  });
+export const createPeriod = async (orgId: string, name: string, startDate: string, endDate: string) => {
+  const db = await ready();
+  const u = sessionUser(db);
+  const me = activeMembership(db, u.id, orgId);
+  if (!me || (me.role !== 'owner' && me.role !== 'admin')) fail('Only Owners and Admins can create reporting periods.');
+  check(validateRequiredName(name, 'Reporting period name'), validatePeriodDates(startDate, endDate));
+  const clash = db.periods.find((p) => p.orgId === orgId && p.startDate <= endDate && startDate <= p.endDate);
+  if (clash) fail(`This period overlaps "${clash.name}". Reporting periods cannot overlap.`);
+  const { data, error } = await supabase()
+    .from('reporting_periods')
+    .insert({ institution_id: orgId, name: name.trim(), start_date: startDate, end_date: endDate, status: 'active', created_by: u.id })
+    .select('id')
+    .single();
+  if (error) dbFail(error, 'Could not create the reporting period.');
+  setPref(PREF_PERIOD(u.id, orgId), str(data!.id));
+  await refresh();
+};
 
 /* ---------- Organizations ---------- */
 
@@ -626,31 +820,46 @@ export type OrganizationInput = Omit<Organization, 'id' | 'createdBy' | 'created
   periodEnd: string;
 };
 
-export const createOrganization = (input: OrganizationInput) =>
-  write((db) => {
-    const u = sessionUser(db);
-    if (DEMO_MODE) {
-      const d = new Date();
-      const y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
-      input = {
-        ...fillDemoInstitution(input),
-        periodName: input.periodName.trim() || `FY ${y}-${String((y + 1) % 100).padStart(2, '0')}`,
-        periodStart: input.periodStart || `${y}-04-01`,
-        periodEnd: input.periodEnd || `${y + 1}-03-31`,
-      };
-    } else {
-      checkOrgFields(input);
-      check(validateRequiredName(input.periodName, 'Reporting period name'), validatePeriodDates(input.periodStart, input.periodEnd));
-    }
-    const { periodName, periodStart, periodEnd, ...org } = input;
-    const orgId = uid();
-    db.orgs.push({ ...org, name: org.name.trim(), country: org.country.trim() || 'India', id: orgId, createdBy: u.id, createdAt: now() });
-    db.periods.push({ id: uid(), orgId, name: periodName.trim(), startDate: periodStart, endDate: periodEnd });
-    db.memberships.push({ id: uid(), orgId, userId: u.id, role: 'owner', active: true, invitedBy: null, joinedAt: now() });
-    db.activeOrg[u.id] = orgId;
-    log(db, orgId, u.id, `${u.name} registered ${org.name.trim()} and opened reporting period ${periodName.trim()}.`);
-    if (DEMO_MODE) seedDemoTeam(db, orgId, u.id, demoHelpers);
+const institutionColumns = (o: OrganizationPatch) => ({
+  name: o.name.trim(),
+  institution_type: o.type,
+  address: o.address.trim(),
+  city: o.city.trim(),
+  state: o.state.trim(),
+  country: o.country.trim() || 'India',
+  pincode: o.pincode.trim(),
+  contact_email: o.contactEmail.trim(),
+  contact_phone: o.contactPhone.trim(),
+  website: o.website.trim() || null,
+  campus_area: o.campusArea,
+  built_up_area: o.builtUpArea,
+  student_count: o.studentCount,
+  faculty_count: o.facultyCount,
+  total_population: o.totalPopulation,
+});
+
+/** Institution + owner membership + initial reporting period in one transaction (create_institution_with_period). */
+export const createOrganization = async (input: OrganizationInput) => {
+  const db = await ready();
+  const u = sessionUser(db);
+  checkOrgFields(input);
+  check(validateRequiredName(input.periodName, 'Reporting period name'), validatePeriodDates(input.periodStart, input.periodEnd));
+  const cols = institutionColumns(input);
+  const params = Object.fromEntries(Object.entries(cols).map(([k, v]) => [`p_${k}`, v]));
+  const { data, error } = await supabase().rpc('create_institution_with_period', {
+    ...params,
+    p_period_name: input.periodName.trim(),
+    p_period_start_date: input.periodStart,
+    p_period_end_date: input.periodEnd,
   });
+  if (error) dbFail(error, 'Unable to create the institution. Please try again.');
+  const orgId = str((data as { institution?: Row })?.institution?.id);
+  if (orgId) {
+    saveAssets(orgId, input);
+    setPref(PREF_ORG(u.id), orgId);
+  }
+  await refresh();
+};
 
 const numText = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n));
 
@@ -669,110 +878,77 @@ const checkOrgFields = (o: Pick<Organization, 'name' | 'contactEmail' | 'campusA
 export type OrganizationPatch = Omit<Organization, 'id' | 'createdBy' | 'createdAt'>;
 
 /** Edits the institution profile; Owners and Admins only (updateActiveInstitution in workspace_provider.dart). */
-export const updateOrganization = (orgId: string, patch: OrganizationPatch) =>
-  write((db) => {
-    const u = sessionUser(db);
-    const me = activeMembership(db, u.id, orgId);
-    if (!me || (me.role !== 'owner' && me.role !== 'admin')) fail('Only Institution Owners and Admins can edit institution details.');
-    checkOrgFields(patch);
-    const org = db.orgs.find((o) => o.id === orgId) ?? fail('Institution not found.');
-    // App (_saveCloudProfile): a blank Total Population becomes Students + Faculty when either is
-    // given, otherwise the saved population is kept.
-    const totalPopulation =
-      patch.totalPopulation ??
-      (patch.studentCount !== null || patch.facultyCount !== null
-        ? (patch.studentCount ?? 0) + (patch.facultyCount ?? 0)
-        : org.totalPopulation);
-    Object.assign(org, {
-      ...patch,
-      totalPopulation,
-      name: patch.name.trim() || org.name,
-      country: patch.country.trim() || 'India',
-    });
-    log(db, orgId, u.id, `${u.name} updated the institution profile.`);
-  });
+export const updateOrganization = async (orgId: string, patch: OrganizationPatch) => {
+  const db = await ready();
+  const u = sessionUser(db);
+  const me = activeMembership(db, u.id, orgId);
+  if (!me || (me.role !== 'owner' && me.role !== 'admin')) fail('Only Institution Owners and Admins can edit institution details.');
+  checkOrgFields(patch);
+  const org = db.orgs.find((o) => o.id === orgId) ?? fail('Institution not found.');
+  // App (_saveCloudProfile): a blank Total Population becomes Students + Faculty when either is
+  // given, otherwise the saved population is kept.
+  const totalPopulation =
+    patch.totalPopulation ??
+    (patch.studentCount !== null || patch.facultyCount !== null
+      ? (patch.studentCount ?? 0) + (patch.facultyCount ?? 0)
+      : org.totalPopulation);
+  const { error } = await supabase()
+    .from('institutions')
+    .update(institutionColumns({ ...patch, totalPopulation, name: patch.name.trim() || org.name }))
+    .eq('id', orgId)
+    .select('id')
+    .single();
+  if (error) dbFail(error, 'Could not save the institution.');
+  saveAssets(orgId, patch);
+  await refresh();
+};
 
-/* ---------- Invitations ---------- */
+/* ---------- Invitations (member_repository.dart) ---------- */
 
-/** Creates an invitation and returns the raw token. Only its hash is stored, so it cannot be shown again. */
+/** Creates an invitation and returns the raw token. The database keeps only its hash, so it cannot be shown again. */
 export const createInvitation = async (orgId: string, email: string, role: InviteRole, days: number) => {
-  const token = randomHex(24);
-  const tokenHash = await sha256(token);
-  write((db) => {
-    const u = sessionUser(db);
-    const me = activeMembership(db, u.id, orgId);
-    if (!me || !inviteRolesFor(me.role).includes(role)) fail(`You do not have permission to invite a ${role}.`);
-    const e = norm(email) || (DEMO_MODE ? `staff${db.invitations.length + 1}@example.edu` : '');
-    if (!DEMO_MODE && !EMAIL_RE.test(e)) fail('Please enter a valid staff email address.');
-    if (orgMembers(db, orgId).some((m) => m.email === e && m.active)) fail('This person is already an active member of the organization.');
-    expireStale(db);
-    if (db.invitations.some((i) => i.orgId === orgId && i.email === e && i.status === 'pending'))
-      fail('A pending invitation already exists for this email. Revoke it first to send a new one.');
-    const span = Math.min(Math.max(Math.round(days) || 7, 1), 30);
-    db.invitations.push({
-      id: uid(),
-      orgId,
-      email: e,
-      role,
-      tokenHash,
-      status: 'pending',
-      invitedBy: u.id,
-      createdAt: now(),
-      expiresAt: new Date(Date.now() + span * 86_400_000).toISOString(),
-      acceptedAt: null,
-    });
-    log(db, orgId, u.id, `${u.name} invited ${e} as ${ROLE_INFO[role].title}.`);
+  const db = await ready();
+  const u = sessionUser(db);
+  const me = activeMembership(db, u.id, orgId);
+  if (!me || !inviteRolesFor(me.role).includes(role)) fail(`You do not have permission to invite a ${role}.`);
+  const e = norm(email);
+  if (!EMAIL_RE.test(e)) fail('Please enter a valid staff email address.');
+  const { data, error } = await supabase().rpc('create_staff_invitation', {
+    p_institution_id: orgId,
+    p_email: e,
+    p_role: role,
+    p_expires_in_days: Math.min(Math.max(Math.round(days) || 7, 1), 30),
   });
-  return token;
+  if (error) dbFail(error, 'Could not create the invitation.');
+  await refresh();
+  return str((data as { invite_token?: string })?.invite_token);
 };
 
-/**
- * Accepts an invitation, by link token or (for invites already addressed to the signed-in email) by id.
- * The signed-in account's email must match the invited email either way.
- */
+/** Accepts an invitation with its token; the signed-in email must match the invited email. */
 export const acceptInvitation = async (ref: { token: string } | { id: string }) => {
-  if ('token' in ref) check(validateInviteToken(ref.token));
-  const hash = 'token' in ref ? await sha256(ref.token.trim()) : null;
-  let orgName = '';
-  write((db) => {
-    const u = sessionUser(db);
-    expireStale(db);
-    let inv = db.invitations.find((i) => (hash ? i.tokenHash === hash : i.id === (ref as { id: string }).id));
-    // Demo: an empty or unknown token accepts the first invitation waiting for this account.
-    if (!inv && DEMO_MODE && hash) inv = db.invitations.find((i) => i.email === u.email && i.status === 'pending');
-    if (!inv) return fail('This invitation link is invalid.');
-    if (inv.status === 'accepted') fail('This invitation has already been used.');
-    if (inv.status === 'revoked') fail('This invitation has been revoked. Ask your organization for a new one.');
-    if (inv.status === 'expired') fail('This invitation has expired. Ask your organization for a new one.');
-    if (inv.email !== u.email) fail(`This invitation was sent to ${inv.email}, but you are signed in as ${u.email}.`);
-
-    const existing = db.memberships.find((m) => m.orgId === inv.orgId && m.userId === u.id);
-    if (existing?.active) fail('You are already an active member of this organization.');
-    if (existing) {
-      Object.assign(existing, { role: inv.role, active: true, invitedBy: inv.invitedBy, joinedAt: now() });
-      delete db.overrides[existing.id];
-    } else {
-      db.memberships.push({ id: uid(), orgId: inv.orgId, userId: u.id, role: inv.role, active: true, invitedBy: inv.invitedBy, joinedAt: now() });
-    }
-    inv.status = 'accepted';
-    inv.acceptedAt = now();
-    db.activeOrg[u.id] = inv.orgId;
-    orgName = db.orgs.find((o) => o.id === inv.orgId)?.name ?? 'the organization';
-    log(db, inv.orgId, u.id, `${u.name} accepted the invitation and joined as ${ROLE_INFO[inv.role].title}.`);
-  });
-  return orgName;
+  if (!('token' in ref)) return fail('Paste the invitation token you received to accept this invitation.');
+  check(validateInviteToken(ref.token));
+  const db = await ready();
+  const u = sessionUser(db);
+  const { data, error } = await supabase().rpc('accept_institution_invitation', { p_token: ref.token.trim() });
+  if (error) dbFail(error, 'Could not accept the invitation.');
+  const inst = (data as { institution?: Row })?.institution;
+  if (inst?.id) setPref(PREF_ORG(u.id), str(inst.id));
+  await refresh();
+  return str(inst?.name) || 'the organization';
 };
 
-export const revokeInvitation = (invitationId: string) =>
-  write((db) => {
-    const u = sessionUser(db);
-    const inv = db.invitations.find((i) => i.id === invitationId) ?? fail('Invitation not found.');
-    const me = activeMembership(db, u.id, inv.orgId);
-    if (!me || !(me.role === 'owner' || (me.role === 'admin' && inv.role !== 'admin'))) fail('You cannot revoke this invitation.');
-    if (effectiveStatus(inv) !== 'pending') fail('Only pending invitations can be revoked.');
-    inv.status = 'revoked';
-    log(db, inv.orgId, u.id, `${u.name} revoked the invitation for ${inv.email}.`);
-  });
+export const revokeInvitation = async (invitationId: string) => {
+  const db = await ready();
+  const u = sessionUser(db);
+  const inv = db.invitations.find((i) => i.id === invitationId) ?? fail('Invitation not found.');
+  const me = activeMembership(db, u.id, inv.orgId);
+  if (!me || !(me.role === 'owner' || (me.role === 'admin' && inv.role !== 'admin'))) fail('You cannot revoke this invitation.');
+  if (effectiveStatus(inv) !== 'pending') fail('Only pending invitations can be revoked.');
+  const { error } = await supabase().from('institution_invitations').update({ status: 'revoked' }).eq('id', invitationId);
+  if (error) dbFail(error, 'Could not revoke the invitation.');
+  await refresh();
+};
 
 /* ---------- Members ---------- */
 
@@ -783,35 +959,61 @@ export const canManage = (actor: Role, actorUserId: string, target: Membership) 
   return actor === 'admin' && (target.role === 'editor' || target.role === 'viewer');
 };
 
-const managedTarget = (db: DB, membershipId: string) => {
+const managedTarget = async (membershipId: string) => {
+  const db = await ready();
   const u = sessionUser(db);
   const target = db.memberships.find((m) => m.id === membershipId) ?? fail('Member not found.');
   const me = activeMembership(db, u.id, target.orgId);
   if (!me || !canManage(me.role, u.id, target)) fail('You do not have permission to manage this member.');
-  return { u, me: me!, target };
+  return { me: me!, target };
 };
 
-export const changeRole = (membershipId: string, role: Role) =>
-  write((db) => {
-    const { u, me, target } = managedTarget(db, membershipId);
-    if (role === 'owner' || (me.role === 'admin' && role === 'admin')) fail('You cannot assign that role.');
-    if (target.role === role) return;
-    target.role = role;
-    delete db.overrides[target.id]; // role change resets custom module access
-    log(db, target.orgId, u.id, `${u.name} changed ${nameOf(db, target.userId)}'s role to ${ROLE_INFO[role].title}.`);
-  });
+/** Changing a role also clears custom module access (database trigger). */
+export const changeRole = async (membershipId: string, role: Role) => {
+  const { me, target } = await managedTarget(membershipId);
+  if (role === 'owner' || (me.role === 'admin' && role === 'admin')) fail('You cannot assign that role.');
+  if (target.role === role) return;
+  const { error } = await supabase().from('institution_members').update({ role }).eq('id', membershipId);
+  if (error) dbFail(error, 'Could not change the role.');
+  await refresh();
+};
 
-export const setMemberActive = (membershipId: string, active: boolean) =>
-  write((db) => {
-    const { u, target } = managedTarget(db, membershipId);
-    target.active = active;
-    log(db, target.orgId, u.id, `${u.name} ${active ? 'reactivated' : 'deactivated'} ${nameOf(db, target.userId)}.`);
-  });
+export const setMemberActive = async (membershipId: string, active: boolean) => {
+  await managedTarget(membershipId);
+  const { error } = await supabase()
+    .from('institution_members')
+    .update({ status: active ? 'active' : 'inactive' })
+    .eq('id', membershipId);
+  if (error) dbFail(error, 'Could not update the member.');
+  await refresh();
+};
 
-export const setPermissions = (membershipId: string, matrix: Matrix | null) =>
-  write((db) => {
-    const { u, target } = managedTarget(db, membershipId);
-    if (matrix) db.overrides[target.id] = matrix;
-    else delete db.overrides[target.id];
-    log(db, target.orgId, u.id, `${u.name} ${matrix ? 'customised' : 'reset'} module access for ${nameOf(db, target.userId)}.`);
-  });
+/** Saves custom module access for a member, or (null) goes back to the role defaults. */
+export const setPermissions = async (membershipId: string, matrix: Matrix | null) => {
+  await managedTarget(membershipId);
+  const table = supabase().from('institution_member_permissions');
+  const { error } = matrix
+    ? await table.upsert(
+        MODULES.map((m) => {
+          const p = matrix[m.key] ?? { canView: false, canCreate: false, canUpdate: false, canDelete: false };
+          return {
+            membership_id: membershipId,
+            module: m.key,
+            can_view: p.canView,
+            can_create: p.canCreate,
+            can_update: p.canUpdate,
+            can_delete: p.canDelete,
+          };
+        }),
+        { onConflict: 'membership_id,module' },
+      )
+    : await table.delete().eq('membership_id', membershipId);
+  if (error) dbFail(error, 'Could not save module access.');
+  await refresh();
+};
+
+/** Invite links can't be previewed before sign-in: the database only reveals an invitation to its recipient. */
+export const previewInvitation = async (token: string) => {
+  void token;
+  return null;
+};

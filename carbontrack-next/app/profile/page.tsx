@@ -100,8 +100,8 @@ export default function ProfilePage() {
   const population =
     org.totalPopulation ?? (org.studentCount || org.facultyCount ? (org.studentCount ?? 0) + (org.facultyCount ?? 0) : null);
 
-  const logout = () => {
-    signOut();
+  const logout = async () => {
+    await signOut();
     router.push('/');
   };
 
@@ -262,7 +262,7 @@ export default function ProfilePage() {
                       const current = m.orgId === org.id;
                       return (
                         <li key={m.id}>
-                          <button type="button" className={current ? 'active' : ''} onClick={() => switchOrganization(m.orgId)} aria-pressed={current}>
+                          <button type="button" className={current ? 'active' : ''} onClick={() => void switchOrganization(m.orgId).catch(() => {})} aria-pressed={current}>
                             <span className="pf-org-mark">
                               {m.org.logo ? (
                                 // eslint-disable-next-line @next/next/no-img-element

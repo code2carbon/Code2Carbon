@@ -12,7 +12,6 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  DEMO_MODE,
   ROLE_INFO,
   acceptInvitation,
   createOrganization,
@@ -86,7 +85,7 @@ function Onboarding({
   const [busy, setBusy] = useState(false);
 
   const accept = async (ref: { id: string } | { token: string }) => {
-    const tokenErr = 'token' in ref && !DEMO_MODE ? validateInviteToken(ref.token) : null;
+    const tokenErr = 'token' in ref ? validateInviteToken(ref.token) : null;
     if (tokenErr) {
       setError(tokenErr === 'Invitation token is required' ? 'Enter the invitation token from your institution owner or admin.' : tokenErr);
       return;
@@ -185,13 +184,8 @@ function JoinCard({
               <span>
                 <RoleBadge role={inv.role} /> {ROLE_INFO[inv.role].desc}
               </span>
-              <span>
-                Invited by {inv.inviterName} · expires {fmtDate(inv.expiresAt)}
-              </span>
+              <span>Expires {fmtDate(inv.expiresAt)} · paste the token you received below to accept</span>
             </div>
-            <button className="tm-btn tm-btn-primary" disabled={busy} onClick={() => onAccept({ id: inv.id })}>
-              <Icon d={I.check} /> Accept &amp; Continue
-            </button>
           </div>
         ))
       ) : (
@@ -235,8 +229,8 @@ function CreateCard({ email, onCreated }: { email: string; onCreated: () => void
       <InstitutionForm
         defaultEmail={email}
         submitLabel="Create Institution & Open Workspace"
-        onSubmit={(data) => {
-          createOrganization(data);
+        onSubmit={async (data) => {
+          await createOrganization(data);
           onCreated();
         }}
       />

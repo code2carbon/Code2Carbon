@@ -44,8 +44,9 @@ export default function SiteFooter({ onHome = false }: { onHome?: boolean }) {
         session.active
           ? { href: '/workspace', label: 'Institution Workspace' }
           : { href: '/onboarding', label: 'Register Institute' },
-        ...(session.active && canViewTeam(db, session) ? [{ href: '/team', label: 'Team & Access' }] : []),
+        ...(session.active && canViewTeam(db, session) ? [{ href: '/workspace?tab=team', label: 'Team' }] : []),
         { href: '/profile', label: 'My Profile' },
+        ...(session.active ? [{ href: '/access', label: 'My Access' }] : []),
       ]
     : [
         { href: '/login', label: 'Sign In' },

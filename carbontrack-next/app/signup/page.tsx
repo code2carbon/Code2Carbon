@@ -105,10 +105,10 @@ function SignupForm() {
     setBusy(true);
     setFormError(null);
     try {
-      await signUp(fields.name, fields.email, fields.password);
+      const { needsConfirmation } = await signUp(fields.name, fields.email, fields.password);
       // Account first, then sign in: send the new user to the login page with their email filled in.
-      signOut();
-      const params = new URLSearchParams({ created: '1', email: fields.email.trim().toLowerCase() || DEMO_EMAIL });
+      await signOut();
+      const params = new URLSearchParams({ created: needsConfirmation ? 'confirm' : '1', email: fields.email.trim().toLowerCase() || DEMO_EMAIL });
       router.push(`/login?${params}`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not create your account.');

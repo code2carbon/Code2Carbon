@@ -13,7 +13,7 @@
 (function () {
     'use strict';
 
-    // Load Supabase credentials from centralized config (js/config.js)
+    // The app's Supabase project (set by app/calculator/page.tsx from .env.local)
     const SUPABASE_URL = window.CODE2CARBON_CONFIG?.SUPABASE_URL || "";
     const SUPABASE_ANON_KEY = window.CODE2CARBON_CONFIG?.SUPABASE_ANON_KEY || "";
 

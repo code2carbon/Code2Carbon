@@ -115,10 +115,10 @@ export default function EditProfilePage() {
                 org={org}
                 submitLabel="Save Changes"
                 onCancel={() => router.push('/profile')}
-                onSubmit={(data) => {
+                onSubmit={async (data) => {
                   // eslint-disable-next-line @typescript-eslint/no-unused-vars
                   const { periodName, periodStart, periodEnd, ...patch } = data;
-                  updateOrganization(org.id, patch);
+                  await updateOrganization(org.id, patch);
                   router.push('/profile?saved=1');
                 }}
               />

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { canViewTeam, getSession, signOut, useDb, type InviteStatus, type Role } from '@/lib/workspace';
+import { getSession, signOut, useDb, type InviteStatus, type Role } from '@/lib/workspace';
 import './account-nav.css';
 
 /* ---------- Icons ---------- */
@@ -173,9 +173,9 @@ export function AccountNav({ mobile, loginHref = '/login' }: { mobile?: boolean;
     );
   }
 
-  const logout = () => {
-    signOut();
+  const logout = async () => {
     setOpen(false);
+    await signOut();
     router.push('/');
   };
 
@@ -209,10 +209,8 @@ export function AccountNav({ mobile, loginHref = '/login' }: { mobile?: boolean;
             <>
               <Link href="/profile" role="menuitem" onClick={() => setOpen(false)}>My profile</Link>
               <Link href="/workspace" role="menuitem" onClick={() => setOpen(false)}>My workspace</Link>
+              <Link href="/access" role="menuitem" onClick={() => setOpen(false)}>My access</Link>
             </>
-          )}
-          {canViewTeam(db, session) && (
-            <Link href="/team" role="menuitem" onClick={() => setOpen(false)}>Team</Link>
           )}
           <Link href="/calculator" role="menuitem" onClick={() => setOpen(false)}>Calculator</Link>
           <Link href="/onboarding" role="menuitem" onClick={() => setOpen(false)}>
@@ -227,7 +225,7 @@ export function AccountNav({ mobile, loginHref = '/login' }: { mobile?: boolean;
   );
 }
 
-export type NavKey = 'calculator' | 'planner' | 'workspace' | 'team' | 'onboarding' | 'profile';
+export type NavKey = 'calculator' | 'planner' | 'workspace' | 'team' | 'onboarding' | 'profile' | 'access';
 
 /**
  * Site navigation, by sign-in state:
@@ -262,10 +260,7 @@ export function SiteNavLinks({ current, base = '/', onClick }: { current?: NavKe
             <Link href="/onboarding" className={cls('onboarding')} onClick={onClick}>Institute</Link>
           ) : (
             <>
-              <Link href="/workspace" className={cls('workspace')} onClick={onClick}>Workspace</Link>
-              {canViewTeam(db, session) && (
-                <Link href="/team" className={cls('team')} onClick={onClick}>Team</Link>
-              )}
+              <Link href="/workspace" className={cls(current === 'team' ? 'team' : 'workspace')} onClick={onClick}>Workspace</Link>
             </>
           )}
         </>

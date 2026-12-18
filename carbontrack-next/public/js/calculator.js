@@ -9,15 +9,10 @@ function initCode2CarbonCalculator() {
     }
     calculatorRoot.setAttribute('data-ct-calc-init', '1');
 
-    // Load Supabase credentials from centralized config (js/config.js)
-    const SUPABASE_URL = window.CODE2CARBON_CONFIG?.SUPABASE_URL || "";
-    const SUPABASE_ANON_KEY = window.CODE2CARBON_CONFIG?.SUPABASE_ANON_KEY || "";
-
-    // Initialize Supabase Client
-    let supabase = null;
-    if (typeof window.supabase !== 'undefined' && SUPABASE_URL && SUPABASE_ANON_KEY) {
-        supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    }
+    // Signed-in Supabase client of the Flutter app's project and the open institution / period
+    // (both set by app/calculator/page.tsx: window.ctSupabase, window.ctWorkspace).
+    const sb = () => window.ctSupabase || null;
+    const ws = () => window.ctWorkspace || null;
  
     // Default Coefficients configuration
     const VEHICLE_FUEL_FACTORS = {
@@ -310,7 +305,12 @@ function initCode2CarbonCalculator() {
     }
 
     function bindDelete(row, message) {
-        row.querySelector('.btn-delete-row').addEventListener('click', () => {
+        row.querySelector('.btn-delete-row').addEventListener('click', async () => {
+            const ledger = ledgerOf(row);
+            if (ledger && row.dataset.id) {
+                const ok = await deleteRecord(ledger, row);
+                if (!ok) return;
+            }
             row.remove();
             calculateAll();
             showToastMsg(message, 'info');
@@ -952,70 +952,13 @@ function initCode2CarbonCalculator() {
     window.addEventListener('ct-institution-updated', () => {
         refreshMonthSelects();
         calculateAll();
+        loadLedgers();
     });
 
     // "Include Student Paper Baseline" switch on the Final Tab (rendered by React)
     document.addEventListener('change', (e) => {
         if (e.target && e.target.id === 'include-student-baseline') calculateSummary();
     });
-
-    async function submitDataToBackend() {
-        // Collect organizational details
-        const orgName = document.getElementById('org-name')?.value || 'Not provided';
-        const orgAddress = document.getElementById('org-address')?.value || 'Not provided';
-        const orgContact = document.getElementById('org-contact')?.value || 'Not provided';
-        const orgEmail = document.getElementById('org-email')?.value || 'Not provided';
-
-        // Collect footprint values
-        const paperText = document.getElementById('final-paper-emission')?.textContent || '0.00';
-        const lpgText = document.getElementById('final-lpg-emission')?.textContent || '0.00';
-        const elecText = document.getElementById('final-electricity-emission')?.textContent || '0.00';
-        const genText = document.getElementById('final-generator-emission')?.textContent || '0.00';
-        const vehText = document.getElementById('final-vehicle-emission')?.textContent || '0.00';
-        const solarText = document.getElementById('final-solar-offset')?.textContent || '0.00';
-        const treesText = document.getElementById('final-trees-offset')?.textContent || '0.00';
-        const netText = document.getElementById('final-net-footprint')?.textContent || '0.00';
-
-        // Parse float values (matching standard snake_case database schema fields)
-        const payload = {
-            organization_name: orgName,
-            address: orgAddress,
-            contact_number: orgContact,
-            email: orgEmail,
-            student_count: Math.max(0, parseInt(instNumStudents?.value) || 0),
-            paper_emissions_kg: parseFloat(paperText) || 0,
-            lpg_emissions_kg: parseFloat(lpgText) || 0,
-            electricity_emissions_kg: parseFloat(elecText) || 0,
-            generator_emissions_kg: parseFloat(genText) || 0,
-            vehicle_emissions_kg: parseFloat(vehText) || 0,
-            solar_offset_kg: parseFloat(solarText) || 0,
-            tree_sink_kg: parseFloat(treesText) || 0,
-            net_footprint_kg: parseFloat(netText) || 0
-        };
-
-        if (!supabase) {
-            showToastMsg('Supabase is not configured! Check SUPABASE_URL and SUPABASE_ANON_KEY at the top of calculator.js.', 'error');
-            console.log('Submission Payload:', payload);
-            return;
-        }
-
-        showToastMsg('Submitting data to Supabase...', 'info');
-
-        try {
-            const { data, error } = await supabase
-                .from('emissions_submissions')
-                .insert([payload]);
-
-            if (error) {
-                throw error;
-            }
-
-            showToastMsg('Data submitted successfully!', 'success');
-        } catch (error) {
-            console.error('Error submitting data to Supabase:', error);
-            showToastMsg('Failed to submit data. Check console log for details.', 'error');
-        }
-    }
 
     /* ==========================================
        7. Button Handlers
@@ -1111,17 +1054,6 @@ function initCode2CarbonCalculator() {
         });
     }
 
-    const btnResetEnergy = document.getElementById('btn-reset-energy');
-    if (btnResetEnergy) {
-        btnResetEnergy.addEventListener('click', (e) => {
-            e.preventDefault();
-            energyContainer.innerHTML = '';
-            createEnergyRow();
-            calculateSummary();
-            showToastMsg('Energy inputs reset.', 'info');
-        });
-    }
-
     if (btnCalculateLpg) {
         btnCalculateLpg.addEventListener('click', (e) => {
             e.preventDefault();
@@ -1184,18 +1116,6 @@ function initCode2CarbonCalculator() {
         btnCalculateFinal.addEventListener('click', (e) => {
             e.preventDefault();
             calculateSummary();
-            if (typeof window.processSubmissionAndGenerateReport === 'function') {
-                window.processSubmissionAndGenerateReport();
-            }
-        });
-    }
-
-    const btnSubmitBackend = document.getElementById('btn-submit-backend');
-    if (btnSubmitBackend) {
-        btnSubmitBackend.addEventListener('click', (e) => {
-            e.preventDefault();
-            calculateSummary();
-            submitDataToBackend();
             if (typeof window.processSubmissionAndGenerateReport === 'function') {
                 window.processSubmissionAndGenerateReport();
             }
@@ -1285,37 +1205,299 @@ function initCode2CarbonCalculator() {
         };
     }
 
+
+    /* ==========================================
+       Saving rows to the Flutter app's database
+       Each row is one record in the module's *_activities table for the open institution
+       and reporting period (activity_repository_base.dart). Rows load when the page opens
+       or the period changes, "Add" saves the new row, edits save a moment after typing
+       stops, and Delete removes the record. Totals are then recomputed on the server
+       (recompute_calculation_snapshot), as the app does.
+       ========================================== */
+    const LEDGERS = [
+        {
+            key: 'vehicles', table: 'vehicle_activities', container: vehicleContainer, create: createVehicleRow, addBtn: btnAddVehicle, monthly: true,
+            fields: [['.vehicle-type', 'vehicle_type', 'select'], ['.fuel-type', 'fuel_type', 'select'], ['.vehicle-ownership', 'ownership_type', 'select'],
+                ['.vehicle-count', 'vehicle_count', 'int'], ['.vehicle-distance', 'distance_km_per_day', 'num'], ['.vehicle-days', 'operating_days_per_month', 'int']]
+        },
+        {
+            key: 'energy', table: 'energy_activities', container: energyContainer, create: createEnergyRow, addBtn: btnAddEnergy, monthly: true,
+            fields: [['.energy-type', 'energy_source', 'select'], ['.energy-source', 'meter_number', 'text'], ['.energy-consumption', 'monthly_consumption_kwh', 'num']],
+            required: [['.energy-source', 'Meter number / name']]
+        },
+        {
+            key: 'generators', table: 'generator_activities', container: generatorContainer, create: createGeneratorRow, addBtn: btnAddGenerator, monthly: true,
+            fields: [['.generator-location', 'generator_type', 'text'], ['.generator-fuel', 'fuel_type', 'select'], ['.generator-liters', 'monthly_fuel_consumption_litres', 'num']],
+            required: [['.generator-location', 'Generator location / name']]
+        },
+        {
+            key: 'lpg', table: 'lpg_activities', container: lpgContainer, create: createLpgRow, addBtn: btnAddLpg, monthly: true,
+            fields: [['.lpg-location', 'location_key', 'select'], ['.lpg-location-custom', 'custom_location', 'text'],
+                ['.lpg-cylinders', 'cylinder_count', 'num'], ['.lpg-weight', 'cylinder_weight_kg', 'num']],
+            check: tr => (tr.querySelector('.lpg-location').value === 'other' && !tr.querySelector('.lpg-location-custom').value.trim()
+                ? 'Enter the custom dining facility name' : null)
+        },
+        {
+            key: 'paper', table: 'paper_activities', container: paperContainer, create: createPaperRow, addBtn: btnAddPaper, monthly: true,
+            fields: [['.paper-purpose', 'department_name', 'text'], ['.paper-reams', 'ream_count', 'num'], ['.paper-ream-weight', 'ream_weight_kg', 'num']],
+            required: [['.paper-purpose', 'Department / office name']]
+        },
+        {
+            key: 'solar', table: 'solar_activities', container: solarContainer, create: createSolarRow, addBtn: btnAddSolar, monthly: true,
+            fields: [['.solar-name', 'array_name', 'text'], ['.solar-capacity', 'capacity_kw', 'num'], ['.solar-generation', 'monthly_generation_kwh', 'num']],
+            required: [['.solar-name', 'Solar installation name']]
+        },
+        {
+            key: 'trees', table: 'tree_activities', container: treesContainer, create: createTreeRow, addBtn: btnAddTree, monthly: false,
+            fields: [['.tree-species', 'species_key', 'select'], ['.tree-custom-name', 'custom_species_name', 'text'], ['.tree-count', 'tree_count', 'int']],
+            check: tr => (tr.querySelector('.tree-species').value === 'other' && !tr.querySelector('.tree-custom-name').value.trim()
+                ? 'Enter the custom species name' : null),
+            extra: tr => ({
+                custom_absorption_rate_kg: tr.querySelector('.tree-species').value === 'other'
+                    ? (num(tr, '.tree-factor') || CUSTOM_TREE_DEFAULT_RATE) : null
+            }),
+            fillExtra: (tr, rec) => {
+                if (rec.species_key === 'other' && rec.custom_absorption_rate_kg != null) {
+                    tr.querySelector('.tree-factor').value = Number(rec.custom_absorption_rate_kg).toFixed(1);
+                }
+            }
+        },
+        {
+            key: 'waste', table: 'waste_activities', container: wasteContainer, create: createWasteRow, addBtn: btnAddWaste, monthly: true,
+            fields: [['.waste-material', 'material_key', 'select'], ['.waste-qty', 'monthly_recycled_kg', 'num']]
+        }
+    ].filter(L => L.container);
+
+    let loadingRows = false;
+    let loadedKey = null;
+    const saveTimers = new WeakMap();
+    let snapshotTimer = null;
+
+    function ledgerOf(row) {
+        return LEDGERS.find(L => L.container === row.parentElement) || null;
+    }
+
+    function permsFor(L) {
+        const p = ws()?.perms?.[L.key];
+        return p || { canView: true, canCreate: false, canUpdate: false, canDelete: false };
+    }
+
+    // Same wording as ActivityRepositoryBase.mapErrorMessage
+    function activityError(err) {
+        const msg = String(err?.message || '');
+        if (/row-level security/i.test(msg) || err?.code === '42501') return 'You do not have permission for this activity action.';
+        if (/closed reporting period/i.test(msg)) return 'This reporting period is closed and cannot be modified.';
+        if (/outside reporting period/i.test(msg)) return 'Selected month falls outside the active reporting period.';
+        if (/failed to fetch|network/i.test(msg)) return 'Network error. Please check your internet connection.';
+        return msg || 'Unable to complete activity operation. Please try again.';
+    }
+
+    function rowProblem(L, tr) {
+        for (const [sel, label] of (L.required || [])) {
+            if (!tr.querySelector(sel).value.trim()) return `${label} is required`;
+        }
+        return L.check ? L.check(tr) : null;
+    }
+
+    function markRow(tr, problem) {
+        tr.classList.toggle('row-unsaved', !!problem);
+        if (problem) tr.title = `Not saved: ${problem}`;
+        else tr.removeAttribute('title');
+    }
+
+    function rowPayload(L, tr, w) {
+        const payload = { institution_id: w.orgId, reporting_period_id: w.periodId, updated_by: w.userId };
+        for (const [sel, col, kind] of L.fields) {
+            const el = tr.querySelector(sel);
+            if (kind === 'num') payload[col] = Math.max(0, parseFloat(el.value) || 0);
+            else if (kind === 'int') payload[col] = Math.max(0, Math.round(parseFloat(el.value) || 0));
+            else payload[col] = kind === 'text' ? el.value.trim() : el.value;
+        }
+        if (L.monthly) payload.reporting_month = tr.querySelector('.row-month').value;
+        payload.notes = (tr.querySelector('.row-notes')?.value || '').trim();
+        return L.extra ? { ...payload, ...L.extra(tr) } : payload;
+    }
+
+    function fillRow(L, tr, rec) {
+        tr.dataset.id = rec.id;
+        // Selects first: their change handlers set factors and show custom fields
+        for (const [sel, col, kind] of L.fields) {
+            if (kind !== 'select') continue;
+            const el = tr.querySelector(sel);
+            el.value = rec[col];
+            el.dispatchEvent(new Event('change'));
+        }
+        for (const [sel, col, kind] of L.fields) {
+            if (kind === 'select') continue;
+            tr.querySelector(sel).value = rec[col] ?? '';
+        }
+        if (L.monthly && rec.reporting_month) {
+            const month = tr.querySelector('.row-month');
+            const key = String(rec.reporting_month).slice(0, 7) + '-01';
+            if (![...month.options].some(o => o.value === key)) {
+                month.insertAdjacentHTML('beforeend', `<option value="${key}">${MONTH_NAMES[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}</option>`);
+            }
+            month.value = key;
+        }
+        const notes = tr.querySelector('.row-notes');
+        if (notes) notes.value = rec.notes || '';
+        if (L.fillExtra) L.fillExtra(tr, rec);
+    }
+
+    function applyPermissions() {
+        LEDGERS.forEach(L => {
+            const p = permsFor(L);
+            const hasPeriod = !!ws()?.periodId;
+            if (L.addBtn) L.addBtn.style.display = p.canCreate && hasPeriod ? '' : 'none';
+            L.container.querySelectorAll('tr').forEach(tr => {
+                tr.querySelectorAll('input:not(.readonly-input), select').forEach(el => { el.disabled = !p.canUpdate; });
+                const del = tr.querySelector('.btn-delete-row');
+                if (del) del.style.display = p.canDelete ? '' : 'none';
+            });
+        });
+    }
+
+    async function loadLedgers() {
+        const w = ws();
+        const client = sb();
+        const key = w && w.periodId && client ? `${w.orgId}:${w.periodId}` : null;
+        if (key === loadedKey) { applyPermissions(); return; }
+        loadedKey = key;
+        loadingRows = true;
+        LEDGERS.forEach(L => { L.container.innerHTML = ''; });
+        loadingRows = false;
+        calculateAll();
+        applyPermissions();
+        if (!key) return;
+
+        const results = await Promise.all(LEDGERS.map(L => {
+            let q = client.from(L.table).select('*').eq('institution_id', w.orgId).eq('reporting_period_id', w.periodId);
+            if (L.monthly) q = q.order('reporting_month', { ascending: true });
+            return q.order('created_at', { ascending: true });
+        }));
+        if (key !== loadedKey) return; // the period changed while loading
+
+        loadingRows = true;
+        try {
+            results.forEach((res, i) => {
+                const L = LEDGERS[i];
+                if (res.error) {
+                    showToastMsg(`Could not load ${L.key}: ${activityError(res.error)}`, 'error');
+                    return;
+                }
+                (res.data || []).forEach(rec => {
+                    L.create();
+                    fillRow(L, L.container.lastElementChild, rec);
+                });
+            });
+        } finally {
+            loadingRows = false;
+        }
+        calculateAll();
+        applyPermissions();
+    }
+
+    function scheduleSave(L, tr) {
+        clearTimeout(saveTimers.get(tr));
+        saveTimers.set(tr, setTimeout(() => saveRow(L, tr), 700));
+    }
+
+    async function saveRow(L, tr) {
+        const w = ws();
+        const client = sb();
+        if (!w || !w.periodId || !client || !tr.isConnected) return;
+        const problem = rowProblem(L, tr);
+        markRow(tr, problem);
+        if (problem) return;
+        if (tr._saving) { tr._dirty = true; return; }
+        tr._saving = true;
+        tr._dirty = false;
+        try {
+            const payload = rowPayload(L, tr, w);
+            const res = tr.dataset.id
+                ? await client.from(L.table).update(payload).eq('id', tr.dataset.id).eq('institution_id', w.orgId).select('id').single()
+                : await client.from(L.table).insert({ ...payload, created_by: w.userId }).select('id').single();
+            if (res.error) throw res.error;
+            tr.dataset.id = res.data.id;
+            markRow(tr, null);
+            // Deleted while the first save was on its way: remove the record it created
+            if (!tr.isConnected) {
+                await client.from(L.table).delete().eq('id', res.data.id).eq('institution_id', w.orgId);
+                return;
+            }
+            scheduleSnapshot();
+        } catch (err) {
+            markRow(tr, activityError(err));
+            showToastMsg(activityError(err), 'error');
+        } finally {
+            tr._saving = false;
+            if (tr._dirty) scheduleSave(L, tr);
+        }
+    }
+
+    async function deleteRecord(L, tr) {
+        const w = ws();
+        const client = sb();
+        if (!w || !client) return false;
+        const { error } = await client.from(L.table).delete().eq('id', tr.dataset.id).eq('institution_id', w.orgId);
+        if (error) {
+            showToastMsg(activityError(error), 'error');
+            return false;
+        }
+        scheduleSnapshot();
+        return true;
+    }
+
+    // Server-side totals for the app's dashboard (recompute_calculation_snapshot); viewers can't save them
+    function scheduleSnapshot() {
+        clearTimeout(snapshotTimer);
+        snapshotTimer = setTimeout(async () => {
+            const w = ws();
+            const client = sb();
+            if (!w || !w.periodId || !client || w.role === 'viewer') return;
+            const { error } = await client.rpc('recompute_calculation_snapshot', {
+                p_institution_id: w.orgId,
+                p_reporting_period_id: w.periodId,
+                p_include_student_baseline: includeStudentBaseline()
+            });
+            if (error) console.warn('Snapshot recompute failed:', error.message);
+        }, 1500);
+    }
+
+    LEDGERS.forEach(L => {
+        // Edits save a moment after typing stops
+        const onEdit = (e) => {
+            if (loadingRows) return;
+            const tr = e.target.closest('tr');
+            if (tr && tr.parentElement === L.container && !e.target.closest('.btn-delete-row')) scheduleSave(L, tr);
+        };
+        L.container.addEventListener('input', onEdit);
+        L.container.addEventListener('change', onEdit);
+
+        // "Add" saves the new row right away (runs after the button's own handler created it)
+        if (L.addBtn) {
+            L.addBtn.addEventListener('click', () => {
+                const tr = L.container.lastElementChild;
+                if (!tr) return;
+                if (!ws()?.periodId) {
+                    tr.remove();
+                    calculateAll();
+                    showToastMsg('No active reporting period is selected for this institution. Create or select a reporting period first.', 'error');
+                    return;
+                }
+                applyPermissions();
+                saveRow(L, tr);
+            });
+        }
+    });
+
     /* ==========================================
        9. Initialization
        ========================================== */
-    // Insert initial rows on load (only when tables are empty)
-    if (vehicleContainer && vehicleContainer.children.length === 0) {
-        createVehicleRow();
-    }
-    if (energyContainer && energyContainer.children.length === 0) {
-        createEnergyRow();
-    }
-    if (generatorContainer && generatorContainer.children.length === 0) {
-        createGeneratorRow();
-    }
-    if (lpgContainer && lpgContainer.children.length === 0) {
-        createLpgRow();
-    }
-    if (paperContainer && paperContainer.children.length === 0) {
-        createPaperRow();
-    }
-    if (solarContainer && solarContainer.children.length === 0) {
-        createSolarRow();
-    }
-    if (treesContainer && treesContainer.children.length === 0) {
-        createTreeRow();
-    }
-    if (wasteContainer && wasteContainer.children.length === 0) {
-        createWasteRow();
-    }
-
+    // Rows come from the app's database (loadLedgers); no sample rows are invented.
     // Initial run
     calculateAll();
+    loadLedgers();
 
     /* ==========================================
        10. Organization Logo & Photo Live Previews

@@ -12,7 +12,7 @@ import '../signup/signup-ui.css';
 function LoginCard() {
   const params = useSearchParams();
   const next = params.get('next');
-  const created = params.get('created') === '1';
+  const created = params.get('created');
 
   return (
     <div className="card login-card glass-card">
@@ -32,7 +32,9 @@ function LoginCard() {
       {created && (
         <div className="login-form">
           <div className="auth-note" role="status">
-            Account created. Sign in to continue.
+            {created === 'confirm'
+              ? 'Account created. Open the confirmation link we emailed you, then sign in.'
+              : 'Account created. Sign in to continue.'}
           </div>
         </div>
       )}

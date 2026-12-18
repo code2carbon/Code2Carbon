@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AccountNav, Gate, I, SiteNavLinks, useSignedIn } from '@/components/workspace-ui';
 import SiteFooter from '@/components/SiteFooter';
-import { getSession, useDb } from '@/lib/workspace';
+import { getSession, permissionsFor, supabase, useDb } from '@/lib/workspace';
 import './calculator-ui.css';
 import '../team/team-ui.css';
 import '../workspace-ui.css';
@@ -29,10 +29,23 @@ const INSTITUTION_FIELDS = [
   'period-name', 'period-start', 'period-end',
 ] as const;
 
+/** What calculator.js needs to read and save ledger rows (window.ctWorkspace). */
+type CtWorkspace = {
+  orgId: string;
+  periodId: string | null;
+  userId: string;
+  role: string;
+  perms: Record<string, { canView: boolean; canCreate: boolean; canUpdate: boolean; canDelete: boolean }>;
+} | null;
+
 function InstitutionData() {
-  const active = getSession(useDb())?.active;
+  const db = useDb();
+  const session = getSession(db);
+  const active = session?.active;
   const org = active?.org;
   const period = active?.period;
+  const perms = db && active ? permissionsFor(db, active.membership) : null;
+  const permsKey = JSON.stringify(perms);
 
   useEffect(() => {
     const str = (v: string | number | null | undefined) => (v === null || v === undefined ? '' : String(v));
@@ -61,8 +74,14 @@ function InstitutionData() {
       if (src) img?.setAttribute('src', src);
       else img?.removeAttribute('src');
     }
+    const win = window as Window & { ctWorkspace?: CtWorkspace };
+    win.ctWorkspace =
+      org && session && active
+        ? { orgId: org.id, periodId: period?.id ?? null, userId: session.user.id, role: active.membership.role, perms: JSON.parse(permsKey) }
+        : null;
     window.dispatchEvent(new Event('ct-institution-updated'));
-  }, [org, period]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [org, period, permsKey, session?.user.id, active?.membership.role]);
 
   return (
     <div hidden aria-hidden="true">
@@ -79,31 +98,54 @@ function InstitutionData() {
 
 /**
  * "Include Student Paper Baseline" switch (app: FinalSummaryTab → AppSwitchTile).
- * Stored per institution + reporting period in localStorage until the app's database is connected.
- * calculator.js / report-generator.js read #include-student-baseline and listen for its change event.
+ * Read from and saved to the app's calculation snapshot (calculation_snapshots.include_student_paper_baseline,
+ * recompute_calculation_snapshot). calculator.js / report-generator.js read #include-student-baseline.
  */
-const baselineKey = (orgId?: string, periodId?: string) =>
-  orgId ? `ct-include-student-baseline:${orgId}:${periodId ?? 'none'}` : null;
-
 function StudentBaselineSwitch() {
   const active = getSession(useDb())?.active;
-  const key = baselineKey(active?.org.id, active?.period?.id);
-  const readOnly = active?.membership.role === 'viewer';
-  // Last toggle in this view; otherwise the stored choice for this institution / period (default: included)
-  const [choice, setChoice] = useState<{ key: string | null; value: boolean } | null>(null);
-  const include =
-    choice && choice.key === key
-      ? choice.value
-      : !(key && typeof window !== 'undefined' && localStorage.getItem(key) === 'false');
+  const orgId = active?.org.id;
+  const periodId = active?.period?.id;
+  const key = orgId && periodId ? `${orgId}:${periodId}` : null;
+  const readOnly = !key || active?.membership.role === 'viewer';
+  const [state, setState] = useState<{ key: string; value: boolean } | null>(null);
+  const include = state && state.key === key ? state.value : true;
+
+  // Saved choice for this institution / period (no snapshot yet: included, the app's default)
+  useEffect(() => {
+    if (!key) return;
+    let off = false;
+    void supabase()
+      .from('calculation_snapshots')
+      .select('include_student_paper_baseline')
+      .eq('institution_id', orgId!)
+      .eq('reporting_period_id', periodId!)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!off) setState({ key, value: data?.include_student_paper_baseline ?? true });
+      });
+    return () => {
+      off = true;
+    };
+  }, [key, orgId, periodId]);
 
   // Let the legacy calculator recalculate once the checkbox reflects the state
   useEffect(() => {
     document.getElementById('include-student-baseline')?.dispatchEvent(new Event('change', { bubbles: true }));
   }, [include]);
 
-  const toggle = (val: boolean) => {
-    setChoice({ key, value: val });
-    if (key) localStorage.setItem(key, String(val));
+  const toggle = async (val: boolean) => {
+    if (!key) return;
+    setState({ key, value: val });
+    const { error } = await supabase().rpc('recompute_calculation_snapshot', {
+      p_institution_id: orgId,
+      p_reporting_period_id: periodId,
+      p_include_student_baseline: val,
+    });
+    if (error) {
+      setState({ key, value: !val });
+      const toast = (window as Window & { showToast?: (m: string, t?: string) => void }).showToast;
+      toast?.(`Could not save: ${error.message}`, 'error');
+    }
   };
 
   return (
@@ -118,7 +160,7 @@ function StudentBaselineSwitch() {
         id="include-student-baseline"
         checked={include}
         disabled={readOnly}
-        onChange={(e) => toggle(e.target.checked)}
+        onChange={(e) => void toggle(e.target.checked)}
       />
       <span className="sbs-track" aria-hidden="true"><span className="sbs-thumb" /></span>
     </label>
@@ -155,21 +197,16 @@ export default function CalculatorPage() {
       });
     };
 
-    const defaultSupabaseUrl = 'https://ifwnhzjfwluqjhsfykbw.supabase.co';
-    const defaultSupabaseAnonKey = 'sb_publishable_dDgGIa04mh20YFU1PbGSsw_M0l6mfjG';
-
     type Code2CarbonConfig = { SUPABASE_URL?: string; SUPABASE_ANON_KEY?: string };
-    const win = window as Window & { CODE2CARBON_CONFIG?: Code2CarbonConfig };
+    const win = window as Window & { CODE2CARBON_CONFIG?: Code2CarbonConfig; ctSupabase?: ReturnType<typeof supabase> };
 
     const loadAll = async () => {
-      // Load the static config first, then let env vars take precedence over it.
-      await loadScript('/js/config.js');
+      // The app's Supabase project (.env.local). The scripts share the signed-in client.
       win.CODE2CARBON_CONFIG = {
-        SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || win.CODE2CARBON_CONFIG?.SUPABASE_URL || defaultSupabaseUrl,
-        SUPABASE_ANON_KEY:
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || win.CODE2CARBON_CONFIG?.SUPABASE_ANON_KEY || defaultSupabaseAnonKey,
+        SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+        SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       };
-      await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+      win.ctSupabase = supabase();
       await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');
       await loadScript('/js/script.js');
       await loadScript('/js/calculator.js');
@@ -398,7 +435,6 @@ export default function CalculatorPage() {
                     <div className="form-actions-row" style={{marginTop:'16px',display:'flex',gap:'12px',flexWrap:'wrap'}}>
                       <button className="btn btn-add" id="btn-add-energy"><span>+ Add Another Energy Source</span></button>
                       <button className="btn btn-primary" id="btn-calculate-energy">Calculate Energy Emissions</button>
-                      <button className="btn btn-secondary" id="btn-reset-energy">Reset</button>
                     </div>
                     <div className="form-control file-upload-control" style={{marginTop:'24px',maxWidth:'400px'}}>
                       <label style={{fontWeight:600,color:'var(--dark)'}}>Upload Electricity Bill Photo / PDF</label>

@@ -1618,3 +1618,8 @@ body.dark-theme .calc-page .paper-sync-badge {
 .calc-page .student-baseline-switch input:checked + .sbs-track { background: var(--primary); }
 .calc-page .student-baseline-switch input:checked + .sbs-track .sbs-thumb { transform: translateX(20px); }
 .calc-page .student-baseline-switch input:focus-visible + .sbs-track { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- Ledger rows that could not be saved to the database ---------- */
+.calc-page tr.row-unsaved td:first-child {
+    box-shadow: inset 3px 0 0 #e74c3c;
+}

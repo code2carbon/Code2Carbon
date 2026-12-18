@@ -1,3 +1,6 @@
+> **Demo mode is off.** The website now uses the Flutter app's Supabase database. The steps below
+> describe the old in-browser demo (restore `lib/workspace.ts` and `demo/demo.ts` from commit `963720f`).
+
 # Demo mode (UI checking only)
 
 This folder holds everything used to click through the website before the database is connected.
