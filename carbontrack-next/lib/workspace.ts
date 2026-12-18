@@ -125,19 +125,31 @@ export const validateOptionalEmail = (v: string): Check => {
   return t && !EMAIL_RE.test(t) ? 'Enter a valid email address' : null;
 };
 
+/** Largest values the app's Supabase columns hold: numeric(12, 2) areas and integer counts. */
+const MAX_AREA = 9_999_999_999.99;
+const MAX_COUNT = 2_147_483_647;
+
+/** validateOptionalNonNegativeDouble / validateOptionalNonNegativeInt (institution_service.dart). */
 export const validateOptionalNonNegative = (v: string, label: string, integer = false): Check => {
   const t = v.trim();
   if (!t) return null;
   const n = Number(t);
-  if (!Number.isFinite(n)) return `${label} must be a number`;
+  if (integer && !(Number.isFinite(n) && Number.isInteger(n))) return `${label} must be a whole number`;
+  if (!Number.isFinite(n)) return `${label} must be a valid number`;
   if (n < 0) return `${label} cannot be negative`;
-  if (integer && !Number.isInteger(n)) return `${label} must be a whole number`;
+  if (n > (integer ? MAX_COUNT : MAX_AREA)) return `${label} is too large`;
   return null;
 };
 
+/** The app's date pickers allow 2015 – 2040 (institution_onboarding_screen.dart). */
+export const PERIOD_MIN_DATE = '2015-01-01';
+export const PERIOD_MAX_DATE = '2040-12-31';
+
+/** validatePeriodDates (institution_service.dart); the period table requires end_date > start_date. */
 export const validatePeriodDates = (start: string, end: string): Check => {
   if (!start || !end) return 'Select both a start and an end date';
-  if (end <= start) return 'End date must be after the start date';
+  if (start < PERIOD_MIN_DATE || end > PERIOD_MAX_DATE) return 'Dates must be between 2015 and 2040';
+  if (end <= start) return 'Period end date must be after start date';
   return null;
 };
 
@@ -632,7 +644,7 @@ export const createOrganization = (input: OrganizationInput) =>
     }
     const { periodName, periodStart, periodEnd, ...org } = input;
     const orgId = uid();
-    db.orgs.push({ ...org, name: org.name.trim(), id: orgId, createdBy: u.id, createdAt: now() });
+    db.orgs.push({ ...org, name: org.name.trim(), country: org.country.trim() || 'India', id: orgId, createdBy: u.id, createdAt: now() });
     db.periods.push({ id: uid(), orgId, name: periodName.trim(), startDate: periodStart, endDate: periodEnd });
     db.memberships.push({ id: uid(), orgId, userId: u.id, role: 'owner', active: true, invitedBy: null, joinedAt: now() });
     db.activeOrg[u.id] = orgId;
@@ -664,7 +676,19 @@ export const updateOrganization = (orgId: string, patch: OrganizationPatch) =>
     if (!me || (me.role !== 'owner' && me.role !== 'admin')) fail('Only Institution Owners and Admins can edit institution details.');
     checkOrgFields(patch);
     const org = db.orgs.find((o) => o.id === orgId) ?? fail('Institution not found.');
-    Object.assign(org, { ...patch, name: patch.name.trim() || org.name, country: patch.country.trim() || 'India' });
+    // App (_saveCloudProfile): a blank Total Population becomes Students + Faculty when either is
+    // given, otherwise the saved population is kept.
+    const totalPopulation =
+      patch.totalPopulation ??
+      (patch.studentCount !== null || patch.facultyCount !== null
+        ? (patch.studentCount ?? 0) + (patch.facultyCount ?? 0)
+        : org.totalPopulation);
+    Object.assign(org, {
+      ...patch,
+      totalPopulation,
+      name: patch.name.trim() || org.name,
+      country: patch.country.trim() || 'India',
+    });
     log(db, orgId, u.id, `${u.name} updated the institution profile.`);
   });
 

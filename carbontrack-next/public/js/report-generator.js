@@ -55,9 +55,6 @@
         const totalPopulation = parseFloat(document.getElementById('org-population')?.value) || 0;
         const studentCount = parseFloat(document.getElementById('inst-num-students')?.value) || 0;
         const facultyCount = parseFloat(document.getElementById('inst-num-faculty-staff')?.value) || 0;
-        const latitude = document.getElementById('org-lat')?.value || '20.33° N';
-        const longitude = document.getElementById('org-lng')?.value || '74.23° E';
-        const elevation = document.getElementById('org-elevation')?.value ? `${document.getElementById('org-elevation').value} m` : '585 m';
 
         // Logos & Photos
         const rawLogoSrc = document.getElementById('logo-preview-img')?.src || '';
@@ -84,18 +81,20 @@
         };
 
         const sources = [];
+        // Calculator entries are monthly records of the reporting period; the report uses
+        // the period totals (sum of the monthly entries), as the app's snapshot does.
+        const val = (row, sel) => Math.max(0, parseFloat(row.querySelector(sel)?.value) || 0);
+        const rowsOf = (id) => document.querySelectorAll(`#${id} tr`);
+        const fmt = (n) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });
 
         // --- SCOPE 1: Direct Emissions ---
-        // 1. Diesel Generator
+        // 1. Backup generators (litres × fuel factor)
         let genLiters = 0;
         let generatorKg = 0;
-        const genRows = document.querySelectorAll('#generator-rows-container tr');
-        genRows.forEach((row) => {
-            const liters = parseFloat(row.querySelector('.generator-liters')?.value) || 0;
-            const factor = parseFloat(row.querySelector('.generator-factor')?.value) || EMISSION_FACTORS.diesel;
-            const kg = liters * factor;
+        rowsOf('generator-rows-container').forEach((row) => {
+            const liters = val(row, '.generator-liters');
             genLiters += liters;
-            generatorKg += kg;
+            generatorKg += liters * val(row, '.generator-factor');
         });
 
         if (generatorKg > 0) {
@@ -103,33 +102,22 @@
                 id: 'generator',
                 scope: 1,
                 category: 'Scope 1 – Direct Stationary Combustion',
-                name: 'Diesel Generator Backup Systems',
-                activityData: `${genLiters.toLocaleString(undefined, {maximumFractionDigits:1})} Liters/year`,
-                factor: `${EMISSION_FACTORS.diesel} kg CO₂e/L`,
+                name: 'Backup Generator Systems',
+                activityData: `${fmt(genLiters)} Litres (reporting period)`,
+                factor: `${(generatorKg / genLiters).toFixed(3)} kg CO₂e/L`,
                 kg: generatorKg,
                 tons: generatorKg / 1000
             });
         }
 
-        // 2. LPG Consumption
+        // 2. LPG (cylinders × kg per cylinder × 2.988)
         let lpgKgUsed = 0;
         let lpgEmissionKg = 0;
-        const lpgRows = document.querySelectorAll('#lpg-rows-container tr');
-        lpgRows.forEach((row) => {
-            const cyl = parseFloat(row.querySelector('.lpg-cylinders')?.value) || 0;
-            const weight = parseFloat(row.querySelector('.lpg-weight')?.value) || 19;
-            const factor = parseFloat(row.querySelector('.lpg-factor')?.value) || EMISSION_FACTORS.lpg;
-            const annualKgLpg = cyl * weight * 12;
-            const kgCo2 = annualKgLpg * factor;
-            lpgKgUsed += annualKgLpg;
-            lpgEmissionKg += kgCo2;
+        rowsOf('lpg-rows-container').forEach((row) => {
+            const kgLpg = val(row, '.lpg-cylinders') * val(row, '.lpg-weight');
+            lpgKgUsed += kgLpg;
+            lpgEmissionKg += kgLpg * val(row, '.lpg-factor');
         });
-
-        const lpgSingleInput = parseFloat(document.getElementById('lpg-kg-input')?.value) || 0;
-        if (lpgSingleInput > 0 && lpgRows.length === 0) {
-            lpgKgUsed = lpgSingleInput;
-            lpgEmissionKg = lpgKgUsed * EMISSION_FACTORS.lpg;
-        }
 
         if (lpgEmissionKg > 0) {
             sources.push({
@@ -137,51 +125,68 @@
                 scope: 1,
                 category: 'Scope 1 – Direct Thermal Combustion',
                 name: 'Liquefied Petroleum Gas (LPG) - Dining & Mess Kitchens',
-                activityData: `${lpgKgUsed.toLocaleString(undefined, {maximumFractionDigits:1})} kg LPG/year`,
+                activityData: `${fmt(lpgKgUsed)} kg LPG (reporting period)`,
                 factor: `${EMISSION_FACTORS.lpg} kg CO₂e/kg`,
                 kg: lpgEmissionKg,
                 tons: lpgEmissionKg / 1000
             });
         }
 
-        // --- SCOPE 2: Indirect Energy Emissions ---
+        // 3. Energy: grid / coal are Scope 2, natural gas co-gen is Scope 1, solar / wind are 0
         let electricityKwh = 0;
         let electricityKg = 0;
-        const energyRows = document.querySelectorAll('#energy-rows-container tr');
-        energyRows.forEach((row) => {
-            const kwh = parseFloat(row.querySelector('.energy-consumption')?.value) || 0;
-            const factor = parseFloat(row.querySelector('.energy-factor')?.value) || EMISSION_FACTORS.electricity;
+        let naturalGasKwh = 0;
+        let naturalGasKg = 0;
+        rowsOf('energy-rows-container').forEach((row) => {
+            const kwh = val(row, '.energy-consumption');
+            const kg = kwh * val(row, '.energy-factor');
             const type = row.querySelector('.energy-type')?.value || 'purchased-grid';
-            if (type !== 'solar-power' && type !== 'wind-power') {
-                const kg = kwh * factor;
+            if (type === 'natural-gas') {
+                naturalGasKwh += kwh;
+                naturalGasKg += kg;
+            } else if (type !== 'solar-power' && type !== 'wind-power') {
                 electricityKwh += kwh;
                 electricityKg += kg;
             }
         });
 
+        if (naturalGasKg > 0) {
+            sources.push({
+                id: 'natural-gas',
+                scope: 1,
+                category: 'Scope 1 – Direct Stationary Combustion',
+                name: 'Natural Gas / Co-Gen Power',
+                activityData: `${fmt(naturalGasKwh)} kWh (reporting period)`,
+                factor: `${(naturalGasKg / naturalGasKwh).toFixed(3)} kg CO₂e/kWh`,
+                kg: naturalGasKg,
+                tons: naturalGasKg / 1000
+            });
+        }
+
+        // --- SCOPE 2: Indirect Energy Emissions ---
         if (electricityKg > 0) {
             sources.push({
                 id: 'electricity',
                 scope: 2,
                 category: 'Scope 2 – Purchased Electricity',
                 name: 'State Grid Electricity Supply (MSEDCL/Utility)',
-                activityData: `${electricityKwh.toLocaleString(undefined, {maximumFractionDigits:1})} kWh/year`,
-                factor: `${EMISSION_FACTORS.electricity} kg CO₂e/kWh`,
+                activityData: `${fmt(electricityKwh)} kWh (reporting period)`,
+                factor: `${(electricityKg / electricityKwh).toFixed(3)} kg CO₂e/kWh`,
                 kg: electricityKg,
                 tons: electricityKg / 1000
             });
         }
 
         // --- SCOPE 3: Other Indirect Emissions ---
-        // 1. Paper Procurement
+        // 1. Paper: department reams × kg per ream, plus the student baseline (0.75 kg / student / year)
         let paperKgUsed = 0;
-        const paperRows = document.querySelectorAll('#paper-rows-container tr');
-        paperRows.forEach((row) => {
-            const kg = parseFloat(row.querySelector('.paper-kg')?.value) || 0;
-            paperKgUsed += kg;
+        rowsOf('paper-rows-container').forEach((row) => {
+            paperKgUsed += val(row, '.paper-reams') * val(row, '.paper-ream-weight');
         });
-        const paperSingleInput = parseFloat(document.getElementById('paper-kg-input')?.value) || 0;
-        if (paperSingleInput > 0 && paperRows.length === 0) paperKgUsed = paperSingleInput;
+        // Skipped when the Final Tab "Include Student Paper Baseline" switch is off
+        if (document.getElementById('include-student-baseline')?.checked !== false) {
+            paperKgUsed += Math.max(0, parseInt(document.getElementById('inst-num-students')?.value, 10) || 0) * 0.75;
+        }
         const paperEmissionKg = paperKgUsed * EMISSION_FACTORS.paper;
 
         if (paperEmissionKg > 0) {
@@ -190,76 +195,73 @@
                 scope: 3,
                 category: 'Scope 3 – Upstream Purchased Goods',
                 name: 'Paper Procurement & Academic Supplies',
-                activityData: `${paperKgUsed.toLocaleString(undefined, {maximumFractionDigits:1})} kg paper/year`,
+                activityData: `${fmt(paperKgUsed)} kg paper (reporting period)`,
                 factor: `${EMISSION_FACTORS.paper} kg CO₂e/kg`,
                 kg: paperEmissionKg,
                 tons: paperEmissionKg / 1000
             });
         }
 
-        // 2. Campus Vehicles (Scope 1 Fleet vs Scope 3 Commuter)
+        // 2. Vehicles: institute-owned fuel = Scope 1, institute-owned EV = Scope 2, staff / student / other = Scope 3
         let transportScope1Kg = 0;
+        let transportScope2Kg = 0;
         let transportScope3Kg = 0;
-        const vehicleRows = document.querySelectorAll('#vehicle-rows-container tr');
-        vehicleRows.forEach((row) => {
+        rowsOf('vehicle-rows-container').forEach((row) => {
             const type = row.querySelector('.vehicle-type')?.value || 'car';
             const fuel = row.querySelector('.fuel-type')?.value || 'petrol';
             const ownership = row.querySelector('.vehicle-ownership')?.value || 'institute-owned';
-            const count = parseFloat(row.querySelector('.vehicle-count')?.value) || 0;
-            const dist = parseFloat(row.querySelector('.vehicle-distance')?.value) || 0;
-            const factor = parseFloat(row.querySelector('.vehicle-factor')?.value) || 0.25;
+            const count = val(row, '.vehicle-count');
+            const dist = val(row, '.vehicle-distance');
+            const days = Math.min(31, val(row, '.vehicle-days'));
+            const factor = val(row, '.vehicle-factor');
+            const monthKg = count * dist * factor * 0.0485 * days;
 
-            const dayEm = count * dist * factor * 0.0485;
-            const annualKg = dayEm * 240;
+            if (monthKg > 0) {
+                const isFleet = ownership === 'institute-owned';
+                const targetScope = isFleet ? (fuel === 'electric' ? 2 : 1) : 3;
 
-            if (annualKg > 0) {
-                const isScope1 = (ownership === 'institute-owned' && fuel !== 'electric');
-                const targetScope = isScope1 ? 1 : 3;
-
-                if (isScope1) transportScope1Kg += annualKg;
-                else transportScope3Kg += annualKg;
+                if (targetScope === 1) transportScope1Kg += monthKg;
+                else if (targetScope === 2) transportScope2Kg += monthKg;
+                else transportScope3Kg += monthKg;
 
                 sources.push({
                     id: `vehicle-${sources.length}`,
                     scope: targetScope,
-                    category: `Scope ${targetScope} – ${isScope1 ? 'Institutional Fleet Transit' : 'Daily Commuting Transit'}`,
+                    category: `Scope ${targetScope} – ${isFleet ? 'Institutional Fleet Transit' : 'Daily Commuting Transit'}`,
                     name: `Campus Vehicles (${type.toUpperCase()} - ${fuel.toUpperCase()})`,
-                    activityData: `${count} units, ~${dist} km daily`,
+                    activityData: `${count} units, ~${dist} km/day × ${days} days`,
                     factor: `${factor} kg CO₂e/unit-km`,
-                    kg: annualKg,
-                    tons: annualKg / 1000
+                    kg: monthKg,
+                    tons: monthKg / 1000
                 });
             }
         });
 
-        const totalScope1Kg = generatorKg + lpgEmissionKg + transportScope1Kg;
-        const totalScope2Kg = electricityKg;
+        const totalScope1Kg = generatorKg + lpgEmissionKg + transportScope1Kg + naturalGasKg;
+        const totalScope2Kg = electricityKg + transportScope2Kg;
         const totalScope3Kg = paperEmissionKg + transportScope3Kg;
 
         // --- OFFSETS ---
-        // 1. Solar Generation Offset
+        // 1. Solar generation (kWh × 0.792)
         let solarKwhGen = 0;
         let solarOffsetKg = 0;
-        const solarRows = document.querySelectorAll('#solar-rows-container tr');
-        solarRows.forEach((row) => {
-            const kwh = parseFloat(row.querySelector('.solar-capacity')?.value) || 0;
-            const factor = parseFloat(row.querySelector('.solar-factor')?.value) || EMISSION_FACTORS.electricity;
-            const offset = parseFloat(row.querySelector('.solar-offset')?.textContent) || (kwh * factor);
+        rowsOf('solar-rows-container').forEach((row) => {
+            const kwh = val(row, '.solar-generation');
             solarKwhGen += kwh;
-            solarOffsetKg += offset;
+            solarOffsetKg += kwh * val(row, '.solar-factor');
         });
 
-        // 2. Tree Sequestration Offset
+        // 2. Tree sequestration (annual: trees × absorption)
         let treeCountTotal = 0;
         let treeOffsetKg = 0;
         const treeSpeciesList = [];
-        const treeRows = document.querySelectorAll('#trees-rows-container tr');
-        treeRows.forEach((row) => {
+        rowsOf('trees-rows-container').forEach((row) => {
             const speciesSlug = row.querySelector('.tree-species')?.value || 'neem';
-            const species = formatSpeciesName(speciesSlug);
-            const count = parseFloat(row.querySelector('.tree-count')?.value) || 0;
-            const rate = parseFloat(row.querySelector('.tree-factor')?.value) || 21.77;
-            const abs = parseFloat(row.querySelector('.tree-absorption')?.textContent) || (count * rate);
+            const customSpecies = row.querySelector('.tree-custom-name')?.value?.trim();
+            const species = speciesSlug === 'other' ? (customSpecies || 'Other / Custom Species') : formatSpeciesName(speciesSlug);
+            const count = val(row, '.tree-count');
+            const rate = val(row, '.tree-factor') || 25;
+            const abs = count * rate;
 
             treeCountTotal += count;
             treeOffsetKg += abs;
@@ -268,12 +270,10 @@
             }
         });
 
-        // 3. Waste Offset
+        // 3. Waste recycling (kg × avoided factor)
         let wasteOffsetKg = 0;
-        const wasteRows = document.querySelectorAll('#waste-rows-container tr');
-        wasteRows.forEach((row) => {
-            const offset = parseFloat(row.querySelector('.waste-offset')?.textContent) || 0;
-            wasteOffsetKg += offset;
+        rowsOf('waste-rows-container').forEach((row) => {
+            wasteOffsetKg += val(row, '.waste-qty') * val(row, '.waste-factor');
         });
 
         const totalOffsetsKg = solarOffsetKg + treeOffsetKg + wasteOffsetKg;
@@ -309,9 +309,6 @@
                 population: totalPopulation,
                 students: studentCount,
                 faculty: facultyCount,
-                lat: latitude,
-                lng: longitude,
-                elevation: elevation,
                 reportingYear: dynamicReportingYear,
                 reportPeriodText: dynamicPeriodText,
                 logoUrl: logoImgSrc,
@@ -481,7 +478,7 @@
 
         return {
             executiveSummary: `The comprehensive greenhouse gas (GHG) inventory conducted for ${instName} for ${model.institution.reportingYear} reveals a gross operational carbon footprint of ${model.grossEmissionsKg.toLocaleString(undefined, {maximumFractionDigits:2})} kg CO₂e/year (${model.grossEmissionsTons.toFixed(2)} t CO₂e/year). Against this generation profile, verified clean energy systems and campus vegetative biomass produce ${model.totalOffsetsKg.toLocaleString(undefined, {maximumFractionDigits:2})} kg CO₂e/year (${model.totalOffsetsTons.toFixed(2)} t CO₂e/year) in valid offsets. Consequently, the net institutional carbon footprint is certified at ${model.netEmissionsKg.toLocaleString(undefined, {maximumFractionDigits:2})} kg CO₂e/year (${model.netEmissionsTons.toFixed(2)} t CO₂e/year).\n\n${dominantDriverText}\n\nOn an operational intensity basis, the institution records a net carbon intensity of ${model.intensity.perCapitaKg.toFixed(2)} kg CO₂e per occupant per year, and a gross spatial intensity of ${model.intensity.perSqmKg.toFixed(2)} kg CO₂e per square meter of built-up area. Decarbonization priorities must immediately concentrate on the primary hotspot (${topHotspot.name}), combined with targeted solar capacity expansion and digital governance workflows.`,
-            institutionalAnalysis: `${instName} operates as an educational and technical campus with an active population of ${model.institution.population.toLocaleString()} occupants (${model.institution.students.toLocaleString()} students, ${model.institution.faculty.toLocaleString()} faculty and staff) situated across ${model.institution.areaAcres} acres with a total built-up footprint of ${model.institution.builtUpSqm.toLocaleString()} m². The physical layout comprises academic instructional halls, specialized technical laboratories, administrative offices, and auxiliary amenities. Geographic coordinates (${model.institution.lat}, ${model.institution.lng}) place the campus in an agro-climatic region characterized by strong solar irradiance, providing significant natural leverage for renewable self-generation.`,
+            institutionalAnalysis: `${instName} operates as an educational and technical campus with an active population of ${model.institution.population.toLocaleString()} occupants (${model.institution.students.toLocaleString()} students, ${model.institution.faculty.toLocaleString()} faculty and staff) situated across ${model.institution.areaAcres} acres with a total built-up footprint of ${model.institution.builtUpSqm.toLocaleString()} m². The physical layout comprises academic instructional halls, specialized technical laboratories, administrative offices, and auxiliary amenities. The campus rooftops and open grounds offer natural leverage for renewable self-generation.`,
             scope1Interpretation: `Scope 1 direct emissions contribute ${model.scopes.scope1Kg.toLocaleString(undefined, {maximumFractionDigits:2})} kg CO₂e (${model.scopes.scope1Tons.toFixed(2)} t CO₂e), representing ${s1}% of the gross institutional inventory. Combustion of fuels within the campus boundary is primarily driven by stationary power generators and thermal kitchen facilities. A detailed review reveals that diesel generator utilization is kept at minimal standby reserve, indicating dependable regional grid availability. Conversely, gaseous fuels (LPG) utilized for residential dining and laboratory heating represent the principal direct combustion volume, highlighting hostel culinary operations as a prime candidate for technological electrification.`,
             scope2Interpretation: `Scope 2 emissions stemming from purchased grid electricity total ${model.scopes.scope2Kg.toLocaleString(undefined, {maximumFractionDigits:2})} kg CO₂e (${model.scopes.scope2Tons.toFixed(2)} t CO₂e), constituting ${s2}% of total emissions. Energy consumption is calculated utilizing the Central Electricity Authority (CEA) CO₂ Baseline Database grid emission factor of 0.792 kg CO₂e/kWh. Where rooftop solar PV systems are operational, they actively suppress the net grid import profile, mitigating institutional exposure to grid-based carbon liabilities during daylight operational hours.`,
             scope3Interpretation: `Scope 3 indirect emissions account for ${model.scopes.scope3Kg.toLocaleString(undefined, {maximumFractionDigits:2})} kg CO₂e (${model.scopes.scope3Tons.toFixed(2)} t CO₂e), comprising ${s3}% of the overall inventory. The principal drivers within the assessed Scope 3 boundary include daily commuter transport (staff, faculty, and student transit) and administrative paper procurement. Commuter transit reflects regional transit habits and vehicle modal share. Digital workflow policies are actively curtailing paper-related emissions, with further gains achievable through enterprise resource planning (ERP) integration.`,
@@ -1723,14 +1720,6 @@
                             <tr>
                                 <td style="border: 1px solid #000000; padding: 7px 10px; font-weight: bold; background: #f8fafc;">Total Built-up Facility Area:</td>
                                 <td style="border: 1px solid #000000; padding: 7px 10px;">${inst.builtUpSqm.toLocaleString()} m²</td>
-                            </tr>
-                            <tr>
-                                <td style="border: 1px solid #000000; padding: 7px 10px; font-weight: bold; background: #f8fafc;">Geographic Coordinates:</td>
-                                <td style="border: 1px solid #000000; padding: 7px 10px;">Latitude: ${inst.lat} &bull; Longitude: ${inst.lng}</td>
-                            </tr>
-                            <tr>
-                                <td style="border: 1px solid #000000; padding: 7px 10px; font-weight: bold; background: #f8fafc;">Campus Elevation Above MSL:</td>
-                                <td style="border: 1px solid #000000; padding: 7px 10px;">${inst.elevation}</td>
                             </tr>
                             <tr>
                                 <td style="border: 1px solid #000000; padding: 7px 10px; font-weight: bold; background: #f8fafc;">Active Population Census:</td>

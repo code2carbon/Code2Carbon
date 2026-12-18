@@ -1,0 +1,238 @@
+/* ==========================================================================
+   Shared site footer (components/SiteFooter.tsx)
+   Selectors use ".footer.site-footer" to win over the legacy .footer rules
+   in public/styles.css; the "footer" class is kept so print styles still hide it.
+   ========================================================================== */
+.footer.site-footer {
+    position: relative;
+    padding: 72px 0 28px;
+    color: #94a3b8;
+    background:
+        radial-gradient(640px 300px at 0% 0%, rgba(16, 185, 129, 0.14), transparent 65%),
+        radial-gradient(520px 260px at 100% 100%, rgba(8, 145, 178, 0.1), transparent 70%),
+        linear-gradient(180deg, #0b1f1a 0%, #07130f 100%);
+    border-top: 0;
+    overflow: hidden;
+}
+
+/* Brand gradient hairline on top */
+.footer.site-footer::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: linear-gradient(120deg, #16a34a 0%, #0d9488 55%, #0891b2 100%);
+}
+
+.site-footer .sf-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+    gap: 48px 40px;
+    padding-bottom: 48px;
+}
+
+/* ---- Brand column ---- */
+.site-footer .sf-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #ffffff;
+    text-decoration: none;
+}
+
+.site-footer .sf-logo span span {
+    color: #6ee7b7;
+}
+
+.site-footer .sf-logo-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    color: #ffffff;
+    background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);
+    box-shadow: 0 6px 18px -6px rgba(16, 185, 129, 0.6);
+}
+
+.site-footer .sf-quote {
+    margin: 18px 0 10px;
+    font-family: var(--font-display);
+    font-size: 1.02rem;
+    font-style: italic;
+    font-weight: 600;
+    color: #6ee7b7;
+}
+
+.site-footer .sf-about {
+    max-width: 380px;
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.65;
+    color: #94a3b8;
+}
+
+.site-footer .sf-socials {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.site-footer .sf-socials a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.site-footer .sf-socials a:hover {
+    color: #ffffff;
+    background: #10b981;
+    border-color: #10b981;
+    transform: translateY(-2px);
+}
+
+/* ---- Link columns ---- */
+.site-footer .sf-col h4 {
+    margin: 6px 0 20px;
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #ffffff;
+}
+
+.site-footer .sf-col ul {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.site-footer .sf-col a {
+    position: relative;
+    display: inline-block;
+    font-size: 0.92rem;
+    color: #94a3b8;
+    text-decoration: none;
+    transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.site-footer .sf-col a:hover,
+.site-footer .sf-col a:focus-visible {
+    color: #6ee7b7;
+    transform: translateX(3px);
+}
+
+.site-footer .sf-contact li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.site-footer .sf-contact a:hover {
+    transform: none;
+}
+
+.site-footer .sf-contact-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    margin-top: -4px;
+    border-radius: 9px;
+    color: #6ee7b7;
+    background: rgba(110, 231, 183, 0.1);
+}
+
+/* ---- Bottom bar ---- */
+.site-footer .sf-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 24px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.site-footer .sf-bottom p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: #7c8a9e;
+}
+
+.site-footer .sf-top {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 8px 14px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    text-decoration: none;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.site-footer .sf-top:hover {
+    color: #ffffff;
+    border-color: #10b981;
+    background: rgba(16, 185, 129, 0.14);
+}
+
+.site-footer a:focus-visible {
+    outline: 2px solid #6ee7b7;
+    outline-offset: 3px;
+    border-radius: 6px;
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 960px) {
+    .site-footer .sf-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .site-footer .sf-brand {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 640px) {
+    .footer.site-footer {
+        padding: 56px 0 24px;
+    }
+
+    .site-footer .sf-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 36px 24px;
+        padding-bottom: 36px;
+    }
+
+    .site-footer .sf-col:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .site-footer .sf-bottom {
+        flex-direction: column;
+        text-align: center;
+    }
+}

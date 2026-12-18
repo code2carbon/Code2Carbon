@@ -556,21 +556,24 @@ body.dark-theme .calc-page .init-scope-badge.offset { color: #6ee7b7; }
 .calc-page .calculator-subnav-wrapper {
     top: 72px;
     margin-bottom: 0;
-    padding: 8px 0;
+    padding: 10px 0;
     z-index: 40;
 }
 
+/* One segmented bar: links share the width evenly, thin dividers mark the groups */
 .calc-page .calculator-subnav {
-    justify-content: flex-start;
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
     gap: 4px;
     padding: 6px;
-    border-radius: 16px;
+    border-radius: 18px;
     overflow-x: auto;
-    background: color-mix(in srgb, var(--cp-surface) 88%, transparent);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
+    background: color-mix(in srgb, var(--cp-surface) 92%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    backdrop-filter: blur(16px) saturate(150%);
     border: 1px solid var(--cp-border);
-    box-shadow: var(--cp-shadow);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.07);
     scrollbar-width: none;
 }
 
@@ -578,16 +581,54 @@ body.dark-theme .calc-page .init-scope-badge.offset { color: #6ee7b7; }
     display: none;
 }
 
+.calc-page .subnav-divider {
+    flex: 0 0 1px;
+    align-self: center;
+    height: 24px;
+    margin: 0 4px;
+    background: var(--cp-border-strong);
+}
+
 .calc-page .subnav-link {
-    flex-shrink: 0;
-    padding: 9px 18px;
-    font-size: 0.88rem;
+    flex: 1 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 6px 14px 6px 8px;
+    font-size: 0.86rem;
     font-weight: 600;
+    letter-spacing: 0.01em;
     white-space: nowrap;
     color: var(--cp-muted);
-    border-radius: 11px;
+    border-radius: 13px;
     text-decoration: none;
-    transition: color 0.15s ease, background-color 0.15s ease;
+    transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.calc-page .subnav-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    color: var(--cp-accent-strong);
+    background: var(--cp-accent-soft);
+    transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.calc-page .subnav-icon svg {
+    width: 15px;
+    height: 15px;
+}
+
+/* Emission sections: warm icon; offsets and the Final Tab: green icon */
+.calc-page .subnav-emission .subnav-icon {
+    color: var(--cp-warn);
+    background: var(--cp-warn-soft);
 }
 
 .calc-page .subnav-link:hover {
@@ -595,16 +636,40 @@ body.dark-theme .calc-page .init-scope-badge.offset { color: #6ee7b7; }
     background: var(--cp-accent-soft);
 }
 
+.calc-page .subnav-link:hover .subnav-icon {
+    transform: scale(1.08);
+}
+
 .calc-page .subnav-link.active {
     color: #ffffff;
-    background: var(--cp-accent-strong);
-    box-shadow: 0 2px 8px rgba(4, 120, 87, 0.35);
+    background: linear-gradient(135deg, var(--cp-accent) 0%, var(--cp-accent-strong) 100%);
+    box-shadow: 0 6px 16px -4px rgba(4, 120, 87, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.calc-page .subnav-link.active .subnav-icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.2);
+    transform: none;
+}
+
+body.dark-theme .calc-page .calculator-subnav {
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
 
 body.dark-theme .calc-page .subnav-link.active {
     color: #052e22;
-    background: var(--cp-accent);
-    box-shadow: 0 2px 10px rgba(52, 211, 153, 0.3);
+    background: linear-gradient(135deg, #6ee7b7 0%, var(--cp-accent) 100%);
+    box-shadow: 0 6px 16px -4px rgba(52, 211, 153, 0.45);
+}
+
+body.dark-theme .calc-page .subnav-link.active .subnav-icon {
+    color: #052e22;
+    background: rgba(5, 46, 34, 0.14);
+}
+
+.calc-page .subnav-link:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--cp-ring);
 }
 
 /* ---------- Buttons ---------- */
@@ -857,38 +922,28 @@ body.dark-theme .calc-page .btn-primary:hover {
     padding-right: 36px !important;
 }
 
-/* Override inline widths on the read-only unit boxes */
-.calc-page .calc-table input.energy-unit,
-.calc-page .calc-table input.generator-unit {
-    width: 100% !important;
-    text-align: left !important;
+/* Custom name inputs (LPG "Custom Mess / Dining Location", tree "Other / Custom Species") sit under their dropdown */
+.calc-page .calc-table .lpg-location-wrapper,
+.calc-page .calc-table .tree-type-wrapper {
+    gap: 8px !important;
 }
 
-/* Scope badge cell */
-.calc-page .calc-table td.row-scope-col {
-    width: auto;
-    min-width: 0;
-    text-align: left;
-}
-
-.calc-page .calc-table td.row-scope-col .init-scope-badge {
-    align-self: flex-start;
-    padding: 9px 14px;
-    font-size: 0.78rem;
+.calc-page .calc-table .lpg-location-custom,
+.calc-page .calc-table .tree-custom-name {
+    margin-top: 0 !important;
 }
 
 /* Calculated values -> result boxes.
    Gross emissions carry a warm amber edge; offsets carry an emerald edge. */
 .calc-page .calc-table td.vehicle-day,
 .calc-page .calc-table td.vehicle-month,
-.calc-page .calc-table td.vehicle-year,
-.calc-page .calc-table td.vehicle-year-tons,
+.calc-page .calc-table td.vehicle-month-tons,
 .calc-page .calc-table td.energy-monthly,
-.calc-page .calc-table td.energy-annual,
+.calc-page .calc-table td.energy-monthly-tons,
 .calc-page .calc-table td.generator-monthly,
-.calc-page .calc-table td.generator-annual,
+.calc-page .calc-table td.generator-monthly-tons,
 .calc-page .calc-table td.lpg-monthly,
-.calc-page .calc-table td.lpg-annual,
+.calc-page .calc-table td.lpg-monthly-tons,
 .calc-page .calc-table td.solar-result,
 .calc-page .calc-table td.tree-absorption-result,
 .calc-page .calc-table td.waste-result {
@@ -913,71 +968,90 @@ body.dark-theme .calc-page .btn-primary:hover {
     border-left: 3px solid var(--cp-accent);
 }
 
+/* Notes is the last field of every entry and spans the full width */
+.calc-page .calc-table td.row-notes-cell {
+    grid-column: 1 / -1;
+}
+
 /* First result of a multi-result row starts on its own line */
 .calc-page .calc-table td.vehicle-day,
 .calc-page .calc-table td.energy-monthly,
 .calc-page .calc-table td.generator-monthly,
-.calc-page .calc-table td.lpg-monthly {
+.calc-page .calc-table td.lpg-monthly,
+.calc-page .calc-table td.solar-result,
+.calc-page .calc-table td.tree-absorption-result,
+.calc-page .calc-table td.waste-result {
     grid-column-start: 1;
 }
 
-/* ---- Field labels per table (no JS changes needed) ---- */
-.calc-page #vehicle-table td:nth-child(1)::before  { content: "Vehicle Type"; }
-.calc-page #vehicle-table td:nth-child(2)::before  { content: "Fuel Type"; }
-.calc-page #vehicle-table td:nth-child(3)::before  { content: "Ownership"; }
-.calc-page #vehicle-table td:nth-child(4)::before  { content: "Scope"; }
-.calc-page #vehicle-table td:nth-child(5)::before  { content: "Number of Vehicles"; }
-.calc-page #vehicle-table td:nth-child(6)::before  { content: "Avg Distance (km)"; }
-.calc-page #vehicle-table td:nth-child(7)::before  { content: "Emission Factor"; }
-.calc-page #vehicle-table td:nth-child(8)::before  { content: "Emission / Day (kgCO\002082)"; }
-.calc-page #vehicle-table td:nth-child(9)::before  { content: "Emission / Month (kgCO\002082)"; }
-.calc-page #vehicle-table td:nth-child(10)::before { content: "Emission / Year (kgCO\002082)"; }
-.calc-page #vehicle-table td:nth-child(11)::before { content: "Emission / Year (tons CO\002082)"; }
+/* ---- Field labels per table (same order as the cells calculator.js renders) ---- */
+.calc-page #vehicle-table td:nth-child(1)::before { content: "Vehicle Type"; }
+.calc-page #vehicle-table td:nth-child(2)::before { content: "Fuel Type"; }
+.calc-page #vehicle-table td:nth-child(3)::before { content: "Ownership Allocation"; }
+.calc-page #vehicle-table td:nth-child(4)::before { content: "Reporting Month"; }
+.calc-page #vehicle-table td:nth-child(5)::before { content: "Vehicle Count"; }
+.calc-page #vehicle-table td:nth-child(6)::before { content: "Dist (km/day)"; }
+.calc-page #vehicle-table td:nth-child(7)::before { content: "Operating Days / Month"; }
+.calc-page #vehicle-table td:nth-child(8)::before { content: "Emission Factor"; }
+.calc-page #vehicle-table td:nth-child(9)::before { content: "Emission / Day (kgCO\002082)"; }
+.calc-page #vehicle-table td:nth-child(10)::before { content: "Emission / Month (kgCO\002082)"; }
+.calc-page #vehicle-table td:nth-child(11)::before { content: "Emission / Month (tCO\002082e)"; }
+.calc-page #vehicle-table td:nth-child(12)::before { content: "Notes (Optional)"; }
 
-.calc-page #energy-table td:nth-child(1)::before { content: "Energy Type"; }
-.calc-page #energy-table td:nth-child(2)::before { content: "Energy Source"; }
-.calc-page #energy-table td:nth-child(3)::before { content: "Scope"; }
-.calc-page #energy-table td:nth-child(4)::before { content: "Consumption (kWh/month)"; }
-.calc-page #energy-table td:nth-child(5)::before { content: "Unit"; }
-.calc-page #energy-table td:nth-child(6)::before { content: "Emission Factor"; }
-.calc-page #energy-table td:nth-child(7)::before { content: "Monthly Emission (kgCO\002082)"; }
-.calc-page #energy-table td:nth-child(8)::before { content: "Annual Emission (kgCO\002082)"; }
+.calc-page #energy-table td:nth-child(1)::before { content: "Energy Source Type"; }
+.calc-page #energy-table td:nth-child(2)::before { content: "Reporting Month"; }
+.calc-page #energy-table td:nth-child(3)::before { content: "Meter Number / Name"; }
+.calc-page #energy-table td:nth-child(4)::before { content: "Monthly Consumption (kWh)"; }
+.calc-page #energy-table td:nth-child(5)::before { content: "Emission Factor"; }
+.calc-page #energy-table td:nth-child(6)::before { content: "Monthly Emission (kgCO\002082)"; }
+.calc-page #energy-table td:nth-child(7)::before { content: "Monthly Emission (tCO\002082e)"; }
+.calc-page #energy-table td:nth-child(8)::before { content: "Notes (Optional)"; }
 
-.calc-page #generator-table td:nth-child(1)::before { content: "Generator Type"; }
-.calc-page #generator-table td:nth-child(2)::before { content: "Location"; }
-.calc-page #generator-table td:nth-child(3)::before { content: "Diesel Consumption"; }
-.calc-page #generator-table td:nth-child(4)::before { content: "Unit"; }
+.calc-page #generator-table td:nth-child(1)::before { content: "Generator Location / Name"; }
+.calc-page #generator-table td:nth-child(2)::before { content: "Fuel Type"; }
+.calc-page #generator-table td:nth-child(3)::before { content: "Reporting Month"; }
+.calc-page #generator-table td:nth-child(4)::before { content: "Monthly Fuel (Litres)"; }
 .calc-page #generator-table td:nth-child(5)::before { content: "Emission Factor"; }
-.calc-page #generator-table td:nth-child(6)::before { content: "Monthly Activity (kgCO\002082)"; }
-.calc-page #generator-table td:nth-child(7)::before { content: "Annual Emission (kgCO\002082)"; }
+.calc-page #generator-table td:nth-child(6)::before { content: "Monthly Emission (kgCO\002082)"; }
+.calc-page #generator-table td:nth-child(7)::before { content: "Monthly Emission (tCO\002082e)"; }
+.calc-page #generator-table td:nth-child(8)::before { content: "Notes (Optional)"; }
 
-.calc-page #lpg-table td:nth-child(1)::before { content: "Location"; }
-.calc-page #lpg-table td:nth-child(2)::before { content: "Cylinders (per month)"; }
-.calc-page #lpg-table td:nth-child(3)::before { content: "Weight of One Cylinder (kg)"; }
-.calc-page #lpg-table td:nth-child(4)::before { content: "Emission Factor"; }
-.calc-page #lpg-table td:nth-child(5)::before { content: "Monthly Emission (kgCO\002082)"; }
-.calc-page #lpg-table td:nth-child(6)::before { content: "Annual Emission (kgCO\002082)"; }
+.calc-page #lpg-table td:nth-child(1)::before  { content: "Kitchen Location Preset"; }
+.calc-page #lpg-table td:nth-child(2)::before  { content: "Reporting Month"; }
+.calc-page #lpg-table td:nth-child(3)::before  { content: "Cylinders / Month"; }
+.calc-page #lpg-table td:nth-child(4)::before  { content: "Weight / Cyl (kg)"; }
+.calc-page #lpg-table td:nth-child(5)::before  { content: "Emission Factor"; }
+.calc-page #lpg-table td:nth-child(6)::before  { content: "Monthly Emission (kgCO\002082)"; }
+.calc-page #lpg-table td:nth-child(7)::before  { content: "Monthly Emission (tCO\002082e)"; }
+.calc-page #lpg-table td:nth-child(8)::before  { content: "Notes (Optional)"; }
 
-.calc-page #paper-table td:nth-child(1)::before { content: "Location / Department"; }
-.calc-page #paper-table td:nth-child(2)::before { content: "Paper Consumption (kg/year)"; }
+.calc-page #paper-table td:nth-child(1)::before { content: "Department / Office Name"; }
+.calc-page #paper-table td:nth-child(2)::before { content: "Reporting Month"; }
+.calc-page #paper-table td:nth-child(3)::before { content: "Ream Count"; }
+.calc-page #paper-table td:nth-child(4)::before { content: "Weight / Ream (kg)"; }
+.calc-page #paper-table td:nth-child(5)::before { content: "Emission Factor"; }
+.calc-page #paper-table td:nth-child(6)::before { content: "Notes (Optional)"; }
 
-.calc-page #solar-table td:nth-child(1)::before { content: "Location (Building)"; }
-.calc-page #solar-table td:nth-child(2)::before { content: "Usage / Application"; }
-.calc-page #solar-table td:nth-child(3)::before { content: "Panel Capacity (kWh)"; }
-.calc-page #solar-table td:nth-child(4)::before { content: "Emission Factor"; }
-.calc-page #solar-table td:nth-child(5)::before { content: "Avoided Emissions (kgCO\002082 Saved)"; }
+.calc-page #solar-table td:nth-child(1)::before { content: "Solar Installation Name"; }
+.calc-page #solar-table td:nth-child(2)::before { content: "Reporting Month"; }
+.calc-page #solar-table td:nth-child(3)::before { content: "Capacity (kW)"; }
+.calc-page #solar-table td:nth-child(4)::before { content: "Monthly Gen (kWh)"; }
+.calc-page #solar-table td:nth-child(5)::before { content: "Emission Factor"; }
+.calc-page #solar-table td:nth-child(6)::before { content: "Avoided Emissions (kgCO\002082 Saved / month)"; }
+.calc-page #solar-table td:nth-child(7)::before { content: "Notes (Optional)"; }
 
 .calc-page #trees-table td:nth-child(1)::before { content: "Tree Species"; }
-.calc-page #trees-table td:nth-child(2)::before { content: "Location / Details"; }
-.calc-page #trees-table td:nth-child(3)::before { content: "Number of Trees"; }
-.calc-page #trees-table td:nth-child(4)::before { content: "Absorption Factor (kg/year)"; }
-.calc-page #trees-table td:nth-child(5)::before { content: "Annual Absorption (kgCO\002082)"; }
+.calc-page #trees-table td:nth-child(2)::before { content: "Number of Mature Trees"; }
+.calc-page #trees-table td:nth-child(3)::before { content: "Absorption Factor (kg/tree/year)"; }
+.calc-page #trees-table td:nth-child(4)::before { content: "Annual Absorption (kgCO\002082)"; }
+.calc-page #trees-table td:nth-child(5)::before { content: "Notes (Optional)"; }
 
-.calc-page #waste-table td:nth-child(1)::before { content: "Material Type"; }
-.calc-page #waste-table td:nth-child(2)::before { content: "Recycling Facility / Location"; }
-.calc-page #waste-table td:nth-child(3)::before { content: "Quantity Recycled (kg/year)"; }
+.calc-page #waste-table td:nth-child(1)::before { content: "Material Category"; }
+.calc-page #waste-table td:nth-child(2)::before { content: "Reporting Month"; }
+.calc-page #waste-table td:nth-child(3)::before { content: "Monthly Recycled / Composted (kg)"; }
 .calc-page #waste-table td:nth-child(4)::before { content: "Offset Factor (kgCO\002082/kg)"; }
-.calc-page #waste-table td:nth-child(5)::before { content: "Total Offset (kgCO\002082 Saved)"; }
+.calc-page #waste-table td:nth-child(5)::before { content: "Total Offset (kgCO\002082 Saved / month)"; }
+.calc-page #waste-table td:nth-child(6)::before { content: "Notes (Optional)"; }
 
 /* ---------- Result summaries (vehicle / LPG / solar / trees) ----------
    Inline styles in page.tsx are overridden here. Display is intentionally
@@ -1073,18 +1147,48 @@ body.dark-theme .calc-page .btn-primary:hover {
     font-weight: 600 !important;
 }
 
-.calc-page #paper-student-input {
-    height: 46px;
-    background: var(--cp-surface) !important;
-    color: var(--cp-ink) !important;
-    border: 1px solid var(--cp-border-strong) !important;
-    border-radius: 10px !important;
-    box-shadow: var(--cp-shadow-sm);
+/* Header: "Student Headcount Sync" + "N Students" badge, as in the app */
+.calc-page .paper-sync-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    flex-basis: 100%;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--cp-border);
 }
 
-.calc-page #paper-student-input:focus {
-    border-color: var(--cp-accent) !important;
-    box-shadow: 0 0 0 4px var(--cp-ring);
+.calc-page .paper-sync-title {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--cp-ink);
+}
+
+.calc-page .paper-sync-badge {
+    padding: 4px 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #6d28d9;
+    background: rgba(139, 92, 246, 0.12);
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+}
+
+body.dark-theme .calc-page .paper-sync-badge {
+    color: #c4b5fd;
+}
+
+.calc-page .paper-sync-note {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--cp-muted);
+}
+
+.calc-page .paper-sync-hint {
+    font-size: 0.8rem;
 }
 
 .calc-page #paper-student-kg,
@@ -1458,4 +1562,59 @@ body.dark-theme .calc-page .btn-primary:hover {
     .calc-page .calculator-subnav-wrapper {
         top: 64px;
     }
+
+    .calc-page .subnav-link {
+        flex: 0 0 auto;
+        min-height: 38px;
+        padding-right: 12px;
+        font-size: 0.82rem;
+    }
 }
+
+/* ---------- Final Tab: "Include Student Paper Baseline" switch (app AppSwitchTile) ---------- */
+.calc-page .student-baseline-switch {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    cursor: pointer;
+}
+.calc-page .student-baseline-switch.is-disabled { cursor: not-allowed; opacity: 0.6; }
+.calc-page .student-baseline-switch .sbs-text { display: flex; flex-direction: column; gap: 3px; }
+.calc-page .student-baseline-switch .sbs-title { font-weight: 700; color: var(--dark); font-size: 0.95rem; }
+.calc-page .student-baseline-switch .sbs-sub { font-size: 0.82rem; color: var(--text-secondary); }
+.calc-page .student-baseline-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+.calc-page .student-baseline-switch .sbs-track {
+    flex: 0 0 auto;
+    position: relative;
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    transition: background 0.2s ease;
+}
+.calc-page .student-baseline-switch .sbs-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.2s ease;
+}
+.calc-page .student-baseline-switch input:checked + .sbs-track { background: var(--primary); }
+.calc-page .student-baseline-switch input:checked + .sbs-track .sbs-thumb { transform: translateX(20px); }
+.calc-page .student-baseline-switch input:focus-visible + .sbs-track { outline: 2px solid var(--primary); outline-offset: 2px; }

@@ -1469,62 +1469,6 @@ body.dark-theme .home-page .login-section::before {
     background: var(--hp-line);
 }
  
-/* ---------- Footer ---------- */
-.home-page .footer {
-    position: relative;
-    padding: 84px 0 40px;
-    color: #94a3b8;
-    background:
-        radial-gradient(700px 320px at 0% 0%, rgba(16, 185, 129, 0.12), transparent 65%),
-        linear-gradient(180deg, #0b1f1a 0%, #07130f 100%);
-    border-top: 0;
-}
- 
-.home-page .footer::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: var(--hp-grad);
-}
- 
-.home-page .footer .logo {
-    color: #ffffff;
-}
- 
-.home-page .footer .logo span span {
-    color: #6ee7b7;
-}
- 
-.home-page .footer p {
-    color: #94a3b8;
-}
- 
-.home-page .footer .quote {
-    color: #6ee7b7;
-}
- 
-.home-page .footer-col h4 {
-    font-size: 0.85rem;
-    letter-spacing: 0.14em;
-    color: #ffffff;
-}
- 
-.home-page .footer-links a:hover {
-    color: #6ee7b7;
-}
- 
-.home-page .footer-socials a:hover {
-    background: var(--hp-forest-2);
-    border-color: var(--hp-forest-2);
-}
- 
-.home-page .footer-bottom {
-    border-top-color: rgba(255, 255, 255, 0.08);
-}
- 
 /* ---------- Overlays ---------- */
 .home-page .modal-card {
     border-radius: 26px;

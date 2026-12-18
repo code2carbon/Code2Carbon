@@ -23,6 +23,8 @@ import {
   orgActivity,
   orgInvitations,
   orgMembers,
+  PERIOD_MAX_DATE,
+  PERIOD_MIN_DATE,
   permissionsFor,
   switchOrganization,
   switchPeriod,
@@ -364,11 +366,11 @@ function PeriodsDialog({
             <div className="ws-row">
               <label className="tm-field">
                 <span>Start Date</span>
-                <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+                <input type="date" min={PERIOD_MIN_DATE} max={PERIOD_MAX_DATE} value={start} onChange={(e) => setStart(e.target.value)} />
               </label>
               <label className="tm-field">
                 <span>End Date</span>
-                <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+                <input type="date" min={PERIOD_MIN_DATE} max={PERIOD_MAX_DATE} value={end} onChange={(e) => setEnd(e.target.value)} />
               </label>
             </div>
             <div className="tm-modal-foot">

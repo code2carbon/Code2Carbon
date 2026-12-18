@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import LoginForm from '@/components/LoginForm';
+import SiteFooter from '@/components/SiteFooter';
 import { AccountNav, SiteNavLinks, useSignedIn } from '@/components/workspace-ui';
 import './home-ui.css';
 // import './home-sections.css';
@@ -294,42 +295,6 @@ const PRIVACY_ITEMS: { title: string; desc: string; icon: ReactNode }[] = [
         <line x1="9" y1="13" x2="15" y2="13"></line>
         <line x1="9" y1="17" x2="15" y2="17"></line>
       </>
-    ),
-  },
-];
-
-const FOOTER_LINKS = [
-  { href: '#home', label: 'Home' },
-  { href: '#about', label: 'About Platform' },
-  { href: '/calculator', label: 'Footprint Calculator', route: true },
-  { href: '#methodology', label: 'Our Methodology' },
-  { href: '#features', label: 'Core Features' },
-  { href: '#privacy', label: 'Privacy Governance' },
-];
-
-const FOOTER_CONTACT: { text: string; icon: ReactNode }[] = [
-  {
-    text: 'research@code2carbon.org',
-    icon: (
-      <>
-        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-        <polyline points="22,6 12,13 2,6"></polyline>
-      </>
-    ),
-  },
-  {
-    text: 'University Research Hub, Campus Green',
-    icon: (
-      <>
-        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-        <circle cx="12" cy="10" r="3"></circle>
-      </>
-    ),
-  },
-  {
-    text: '+1 (555) 234-9876',
-    icon: (
-      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
     ),
   },
 ];
@@ -1065,70 +1030,6 @@ const Login = () => (
   </section>
 );
 
-/* ---------- Footer ---------- */
-
-const Footer = () => {
-  const signedIn = useSignedIn();
-  return (
-  <footer className="footer">
-    <div className="container">
-      <div className="footer-grid">
-        <div className="footer-col brand-col">
-          <a href="#home" className="logo">
-            <BrandContent />
-          </a>
-          <p className="quote">&quot;Small actions create a greener future.&quot;</p>
-          <p className="footer-about">
-            An academic research portal focused on localized carbon indices and smart consumption models.
-          </p>
-        </div>
-
-        <div className="footer-col">
-          <h4>Quick Links</h4>
-          <ul className="footer-links">
-            {FOOTER_LINKS.filter((link) => signedIn || !link.route).map((link) => (
-              <li key={link.href}>
-                {link.route ? <Link href={link.href}>{link.label}</Link> : <a href={link.href}>{link.label}</a>}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="footer-col">
-          <h4>Contact &amp; Research</h4>
-          <ul className="footer-contact">
-            {FOOTER_CONTACT.map((item) => (
-              <li key={item.text}>
-                <Icon className="footer-icon">{item.icon}</Icon>
-                <span>{item.text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      <div className="footer-bottom">
-        <div>
-          &copy; 2026 Code2Carbon Platform. Developed for the Environmental Sciences Research Project. All rights
-          reserved.
-        </div>
-        <div className="footer-socials">
-          <a href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="Github Link">
-            <Icon size={20}>
-              <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-            </Icon>
-          </a>
-          <a href="https://x.com" target="_blank" rel="noopener noreferrer" aria-label="Twitter Link">
-            <Icon size={20}>
-              <path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"></path>
-            </Icon>
-          </a>
-        </div>
-      </div>
-    </div>
-  </footer>
-  );
-};
 
 /* ---------- Overlays ---------- */
 
@@ -1292,7 +1193,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      <Footer />
+      <SiteFooter onHome />
       <AuditModal />
     </div>
   );

@@ -23,7 +23,6 @@ const P = {
   bank: <><path d="M3 9.5 12 4l9 5.5" /><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8" /><path d="M3 20h18" /></>,
   area: <><rect x="3" y="3" width="18" height="18" rx="1.5" /><path d="M3 9h3M3 15h3M18 9h3M18 15h3M9 3v3M15 3v3M9 18v3M15 18v3" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>,
-  ext: <><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>,
   chevron: <polyline points="9 6 15 12 9 18" />,
 };
 
@@ -37,13 +36,6 @@ const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('') || '?';
-
-/** 18.6492 → "18.6492° N" (longitude: E/W). Non-numeric input is shown as typed. */
-const coord = (v: string | undefined, pos: string, neg: string) => {
-  const n = Number(v);
-  if (!v || !v.trim()) return '—';
-  return Number.isFinite(n) ? `${Math.abs(n)}° ${n >= 0 ? pos : neg}` : v;
-};
 
 /** One "LABEL   value" row of the details lists. */
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -215,27 +207,9 @@ export default function ProfilePage() {
                   <div className="pf-card-head">
                     <span className="pf-head-icon"><Icon d={P.pin} size={26} /></span>
                     <div>
-                      <h3>Location &amp; Branding</h3>
-                      <p>Shown in the generated carbon report.</p>
+                      <h3>Institution Assets</h3>
+                      <p>College logo, campus photo and layout plan, shown in the generated carbon report.</p>
                     </div>
-                  </div>
-                  <div className="pf-split">
-                    <dl>
-                      <Row label="Latitude">{coord(org.latitude, 'N', 'S')}</Row>
-                      <Row label="Longitude">{coord(org.longitude, 'E', 'W')}</Row>
-                    </dl>
-                    <dl>
-                      <Row label="Elevation">{org.elevation ? `${org.elevation} m` : '—'}</Row>
-                      <Row label="Map">
-                        {org.mapsLink ? (
-                          <a className="pf-map-link" href={org.mapsLink} target="_blank" rel="noreferrer">
-                            <Icon d={P.ext} size={15} /> View on Google Maps
-                          </a>
-                        ) : (
-                          '—'
-                        )}
-                      </Row>
-                    </dl>
                   </div>
                   <div className="pf-assets">
                     <figure>

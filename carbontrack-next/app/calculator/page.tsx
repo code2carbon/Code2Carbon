@@ -1,21 +1,38 @@
 'use client';
 
-import { useEffect } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AccountNav, Gate, I, SiteNavLinks, useSignedIn } from '@/components/workspace-ui';
+import SiteFooter from '@/components/SiteFooter';
 import { getSession, useDb } from '@/lib/workspace';
 import './calculator-ui.css';
 import '../team/team-ui.css';
 import '../workspace-ui.css';
 
 /** Hidden inputs (fixed elements; legacy scripts keep references) filled from the active institute. */
+// Section navigation: emission sections, then offsets, then the Final Tab
+const CALC_NAV: { sec: string; label: string; kind: 'emission' | 'offset' | 'final'; icon: ReactNode }[] = [
+  { sec: 'sec-vehicle', label: 'Vehicle', kind: 'emission', icon: <><path d="M5 17h14v-5l-2-5H7l-2 5v5z" /><circle cx="8" cy="17" r="1.6" /><circle cx="16" cy="17" r="1.6" /><path d="M5 12h14" /></> },
+  { sec: 'sec-energy', label: 'Energy', kind: 'emission', icon: <path d="M13 2 4 14h7l-1 8 9-12h-7z" /> },
+  { sec: 'sec-generator', label: 'Generator', kind: 'emission', icon: <><rect x="3" y="7" width="18" height="12" rx="2" /><path d="M7 7V4h4v3M12 10l-2 3h4l-2 3" /></> },
+  { sec: 'sec-lpg', label: 'LPG', kind: 'emission', icon: <path d="M12 2c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3 0-5 1-8.5z" /> },
+  { sec: 'sec-paper', label: 'Paper', kind: 'emission', icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></> },
+  { sec: 'sec-solar', label: 'Solar', kind: 'offset', icon: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></> },
+  { sec: 'sec-trees', label: 'Trees', kind: 'offset', icon: <><path d="M12 2 5 12h4l-3 5h12l-3-5h4z" /><path d="M12 17v5" /></> },
+  { sec: 'sec-waste', label: 'Waste', kind: 'offset', icon: <><path d="M7 19H4.8a1.8 1.8 0 0 1-1.6-2.7L5 13M11 19h8.2a1.8 1.8 0 0 0 1.6-2.7L19.5 14" /><path d="m14 16-3 3 3 3M8.3 13.4 7 9.6 3.2 10.9M9.3 5.7l1.1-1.8a1.8 1.8 0 0 1 3.1 0l3.8 6.3" /><path d="m13.4 9.7 3.9.9.9-3.9" /></> },
+  { sec: 'sec-final', label: 'Final Tab', kind: 'final', icon: <><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></> },
+];
+
 const INSTITUTION_FIELDS = [
   'org-name', 'org-address', 'org-contact', 'org-email', 'org-total-area', 'org-builtup-area', 'org-population',
-  'inst-num-students', 'inst-num-faculty-staff', 'org-lat', 'org-lng', 'org-elevation', 'org-website', 'org-google-maps',
+  'inst-num-students', 'inst-num-faculty-staff', 'org-website',
+  'period-name', 'period-start', 'period-end',
 ] as const;
 
 function InstitutionData() {
-  const org = getSession(useDb())?.active?.org;
+  const active = getSession(useDb())?.active;
+  const org = active?.org;
+  const period = active?.period;
 
   useEffect(() => {
     const str = (v: string | number | null | undefined) => (v === null || v === undefined ? '' : String(v));
@@ -29,11 +46,11 @@ function InstitutionData() {
       'org-population': str(org?.totalPopulation),
       'inst-num-students': str(org?.studentCount),
       'inst-num-faculty-staff': str(org?.facultyCount),
-      'org-lat': str(org?.latitude),
-      'org-lng': str(org?.longitude),
-      'org-elevation': str(org?.elevation),
       'org-website': str(org?.website),
-      'org-google-maps': str(org?.mapsLink),
+      // Active reporting period: calculator entries pick a Reporting Month inside it
+      'period-name': str(period?.name),
+      'period-start': str(period?.startDate),
+      'period-end': str(period?.endDate),
     };
     for (const id of INSTITUTION_FIELDS) {
       const el = document.getElementById(id) as HTMLInputElement | null;
@@ -44,7 +61,8 @@ function InstitutionData() {
       if (src) img?.setAttribute('src', src);
       else img?.removeAttribute('src');
     }
-  }, [org]);
+    window.dispatchEvent(new Event('ct-institution-updated'));
+  }, [org, period]);
 
   return (
     <div hidden aria-hidden="true">
@@ -56,6 +74,54 @@ function InstitutionData() {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img id="photo-preview-img" alt="" />
     </div>
+  );
+}
+
+/**
+ * "Include Student Paper Baseline" switch (app: FinalSummaryTab → AppSwitchTile).
+ * Stored per institution + reporting period in localStorage until the app's database is connected.
+ * calculator.js / report-generator.js read #include-student-baseline and listen for its change event.
+ */
+const baselineKey = (orgId?: string, periodId?: string) =>
+  orgId ? `ct-include-student-baseline:${orgId}:${periodId ?? 'none'}` : null;
+
+function StudentBaselineSwitch() {
+  const active = getSession(useDb())?.active;
+  const key = baselineKey(active?.org.id, active?.period?.id);
+  const readOnly = active?.membership.role === 'viewer';
+  // Last toggle in this view; otherwise the stored choice for this institution / period (default: included)
+  const [choice, setChoice] = useState<{ key: string | null; value: boolean } | null>(null);
+  const include =
+    choice && choice.key === key
+      ? choice.value
+      : !(key && typeof window !== 'undefined' && localStorage.getItem(key) === 'false');
+
+  // Let the legacy calculator recalculate once the checkbox reflects the state
+  useEffect(() => {
+    document.getElementById('include-student-baseline')?.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [include]);
+
+  const toggle = (val: boolean) => {
+    setChoice({ key, value: val });
+    if (key) localStorage.setItem(key, String(val));
+  };
+
+  return (
+    <label className={`student-baseline-switch${readOnly ? ' is-disabled' : ''}`}>
+      <span className="sbs-text">
+        <span className="sbs-title">Include Student Paper Baseline (0.75 kg/student/yr)</span>
+        <span className="sbs-sub">Disable if student exam/courseware reams are already entered in Paper logs.</span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        id="include-student-baseline"
+        checked={include}
+        disabled={readOnly}
+        onChange={(e) => toggle(e.target.checked)}
+      />
+      <span className="sbs-track" aria-hidden="true"><span className="sbs-thumb" /></span>
+    </label>
   );
 }
 
@@ -194,16 +260,21 @@ export default function CalculatorPage() {
 
               {/* Calculator Category Sub-Navigation Bar */}
               <div className="calculator-subnav-wrapper" id="calc-subnav-wrapper" style={{marginTop: '15px'}}>
-                <nav className="calculator-subnav" id="calc-subnav">
-                  <a href="#sec-vehicle" className="subnav-link active" data-sec="sec-vehicle">Vehicle</a>
-                  <a href="#sec-energy" className="subnav-link" data-sec="sec-energy">Energy</a>
-                  <a href="#sec-generator" className="subnav-link" data-sec="sec-generator">Generator</a>
-                  <a href="#sec-lpg" className="subnav-link" data-sec="sec-lpg">LPG</a>
-                  <a href="#sec-paper" className="subnav-link" data-sec="sec-paper">Paper</a>
-                  <a href="#sec-solar" className="subnav-link" data-sec="sec-solar">Solar</a>
-                  <a href="#sec-trees" className="subnav-link" data-sec="sec-trees">Trees</a>
-                  <a href="#sec-waste" className="subnav-link" data-sec="sec-waste">Waste</a>
-                  <a href="#sec-final" className="subnav-link" data-sec="sec-final">Final Tab</a>
+                <nav className="calculator-subnav" id="calc-subnav" aria-label="Calculator sections">
+                  {CALC_NAV.map(({ sec, label, kind, icon }, i) => (
+                    <Fragment key={sec}>
+                      {kind === 'offset' && CALC_NAV[i - 1]?.kind === 'emission' && (
+                        <span className="subnav-divider" aria-hidden="true" />
+                      )}
+                      {kind === 'final' && <span className="subnav-divider" aria-hidden="true" />}
+                      <a href={`#${sec}`} className={`subnav-link subnav-${kind}${i === 0 ? ' active' : ''}`} data-sec={sec}>
+                        <span className="subnav-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
+                        </span>
+                        <span className="subnav-text">{label}</span>
+                      </a>
+                    </Fragment>
+                  ))}
                 </nav>
               </div>
 
@@ -244,15 +315,16 @@ export default function CalculatorPage() {
                         <tr>
                           <th>Vehicle Type</th>
                           <th>Fuel Type</th>
-                          <th>Ownership</th>
-                          <th>Scope</th>
-                          <th>Number of Vehicles</th>
-                          <th>Avg Distance (km)</th>
+                          <th>Ownership Allocation</th>
+                          <th>Reporting Month</th>
+                          <th>Vehicle Count</th>
+                          <th>Dist (km/day)</th>
+                          <th>Operating Days / Month</th>
                           <th>Emission Factor</th>
-                          <th>Emission/Day (kgCO₂)</th>
-                          <th>Emission/Month (kgCO₂)</th>
-                          <th>Emission/Year (kgCO₂)</th>
-                          <th>Emission/Year (tons CO₂)</th>
+                          <th>Emission / Day (kgCO₂)</th>
+                          <th>Emission / Month (kgCO₂)</th>
+                          <th>Emission / Month (tCO₂e)</th>
+                          <th>Notes (Optional)</th>
                           <th>Actions</th>
                         </tr>
                       </thead>
@@ -277,8 +349,8 @@ export default function CalculatorPage() {
                         <span id="vehicle-sum-month" style={{fontSize:'1.6rem',fontWeight:700,color:'var(--dark)',fontFamily:'var(--font-display)'}}>0.00 <span style={{fontSize:'0.9rem',fontWeight:500,color:'var(--text-secondary)'}}>kgCO₂/month</span></span>
                       </div>
                       <div style={{flex:1.5,minWidth:'180px'}}>
-                        <span style={{fontSize:'0.85rem',color:'var(--text-secondary)',display:'block',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.5px'}}>Total Annual Emission</span>
-                        <span id="vehicle-sum-year" style={{fontSize:'1.6rem',fontWeight:700,color:'var(--primary)',fontFamily:'var(--font-display)'}}>0.00 <span style={{fontSize:'0.9rem',fontWeight:500,color:'var(--text-secondary)'}}>kgCO₂/yr</span></span>
+                        <span style={{fontSize:'0.85rem',color:'var(--text-secondary)',display:'block',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.5px'}}>Total Monthly Emission (tCO₂e)</span>
+                        <span id="vehicle-sum-year" style={{fontSize:'1.6rem',fontWeight:700,color:'var(--primary)',fontFamily:'var(--font-display)'}}>0.000 <span style={{fontSize:'0.9rem',fontWeight:500,color:'var(--text-secondary)'}}>tCO₂e/month</span></span>
                       </div>
                     </div>
                   </div>
@@ -309,14 +381,14 @@ export default function CalculatorPage() {
                       <table className="calc-table" id="energy-table">
                         <thead>
                           <tr>
-                            <th>Energy Type</th>
-                            <th>Energy Source</th>
-                            <th>Scope</th>
-                            <th>Consumption (kWh/month)</th>
-                            <th>Unit</th>
+                            <th>Energy Source Type</th>
+                            <th>Reporting Month</th>
+                            <th>Meter Number / Name</th>
+                            <th>Monthly Consumption (kWh)</th>
                             <th>Emission Factor</th>
                             <th>Monthly Emission (kgCO₂)</th>
-                            <th>Annual Emission (kgCO₂)</th>
+                            <th>Monthly Emission (tCO₂e)</th>
+                            <th>Notes (Optional)</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
@@ -371,13 +443,14 @@ export default function CalculatorPage() {
                       <table className="calc-table" id="generator-table">
                         <thead>
                           <tr>
-                            <th>Generator Type</th>
-                            <th>Location</th>
-                            <th>Consumption</th>
-                            <th>Unit</th>
+                            <th>Generator Location / Name</th>
+                            <th>Fuel Type</th>
+                            <th>Reporting Month</th>
+                            <th>Monthly Fuel (Litres)</th>
                             <th>Emission Factor</th>
-                            <th>Monthly Activity (kgCO₂)</th>
-                            <th>Annual Emission (kgCO₂)</th>
+                            <th>Monthly Emission (kgCO₂)</th>
+                            <th>Monthly Emission (tCO₂e)</th>
+                            <th>Notes (Optional)</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
@@ -431,12 +504,14 @@ export default function CalculatorPage() {
                       <table className="calc-table" id="lpg-table">
                         <thead>
                           <tr>
-                            <th>Location</th>
-                            <th>Number of Cylinders (per month)</th>
-                            <th>Weight of One Cylinder (kg)</th>
+                            <th>Kitchen Location Preset</th>
+                            <th>Reporting Month</th>
+                            <th>Cylinders / Month</th>
+                            <th>Weight / Cyl (kg)</th>
                             <th>Emission Factor</th>
                             <th>Monthly Emission (kgCO₂)</th>
-                            <th>Annual Emission (kgCO₂)</th>
+                            <th>Monthly Emission (tCO₂e)</th>
+                            <th>Notes (Optional)</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
@@ -455,8 +530,8 @@ export default function CalculatorPage() {
                           <span id="lpg-sum-month" style={{fontSize:'1.6rem',fontWeight:700,color:'var(--dark)',fontFamily:'var(--font-display)'}}>0.00 <span style={{fontSize:'0.9rem',fontWeight:500,color:'var(--text-secondary)'}}>kgCO₂/month</span></span>
                         </div>
                         <div style={{flex:1,minWidth:'180px'}}>
-                          <span style={{fontSize:'0.85rem',color:'var(--text-secondary)',display:'block',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.5px'}}>Total Annual LPG Emission</span>
-                          <span id="lpg-sum-year" style={{fontSize:'1.6rem',fontWeight:700,color:'#c0392b',fontFamily:'var(--font-display)'}}>0.00 <span style={{fontSize:'0.9rem',fontWeight:500,color:'var(--text-secondary)'}}>kgCO₂/yr</span></span>
+                          <span style={{fontSize:'0.85rem',color:'var(--text-secondary)',display:'block',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.5px'}}>Total Monthly LPG Emission (tCO₂e)</span>
+                          <span id="lpg-sum-year" style={{fontSize:'1.6rem',fontWeight:700,color:'#c0392b',fontFamily:'var(--font-display)'}}>0.000 <span style={{fontSize:'0.9rem',fontWeight:500,color:'var(--text-secondary)'}}>tCO₂e/month</span></span>
                         </div>
                       </div>
                     </div>
@@ -489,25 +564,32 @@ export default function CalculatorPage() {
                     <h4 className="nested-title">Paper Usage - Interactive Form</h4>
                     <p className="nested-subtitle">Administrative paper consumption &amp; dynamic student footprint sync</p>
                     <div className="paper-students-sync-card" style={{marginBottom:'24px',display:'flex',gap:'24px',flexWrap:'wrap',background:'rgba(155, 89, 182, 0.08)',padding:'18px 24px',borderRadius:'16px',border:'1px solid rgba(155, 89, 182, 0.15)'}}>
-                      <div style={{flex:1,minWidth:'180px',display:'flex',flexDirection:'column',justifyContent:'center'}}>
-                        <label htmlFor="paper-student-input" style={{fontSize:'0.85rem',color:'var(--text-secondary)',display:'block',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:'6px'}}>Number of Students</label>
-                        <input type="number" id="paper-student-input" defaultValue={0} min="0" style={{fontSize:'1.2rem',fontWeight:700,color:'var(--dark)',fontFamily:'var(--font-display)',width:'100%',border:'1.5px solid rgba(155, 89, 182, 0.3)',borderRadius:'8px',padding:'6px 12px',background:'white',outline:'none',transition:'border-color 0.2s'}} />
+                      {/* Student Headcount Sync (app): headcount comes from the institution profile, shown as a badge */}
+                      <div className="paper-sync-head">
+                        <span className="paper-sync-title">Student Headcount Sync</span>
+                        <span className="paper-sync-badge" id="paper-student-badge">0 Students</span>
+                        <p className="paper-sync-note">Standard benchmark: 0.75 kg paper / student / academic year.</p>
                       </div>
                       <div style={{flex:1.5,minWidth:'220px'}}>
-                        <span style={{fontSize:'0.85rem',color:'var(--text-secondary)',display:'block',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.5px'}}>Student Consumption (kg/year)</span>
-                        <span id="paper-student-kg" style={{fontSize:'1.6rem',fontWeight:700,color:'var(--dark)',fontFamily:'var(--font-display)'}}>0.00 <span style={{fontSize:'0.9rem',fontWeight:500}}>kg/yr</span></span>
+                        <span style={{fontSize:'0.85rem',color:'var(--text-secondary)',display:'block',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.5px'}}>Annual Paper Consumption</span>
+                        <span id="paper-student-kg" style={{fontSize:'1.6rem',fontWeight:700,color:'var(--dark)',fontFamily:'var(--font-display)'}}>0 <span style={{fontSize:'0.9rem',fontWeight:500}}>kg</span></span>
                       </div>
                       <div style={{flex:1.5,minWidth:'200px'}}>
-                        <span style={{fontSize:'0.85rem',color:'var(--text-secondary)',display:'block',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.5px'}}>Total Paper Emissions</span>
-                        <span id="paper-total-emissions" style={{fontSize:'1.6rem',fontWeight:700,color:'var(--primary)',fontFamily:'var(--font-display)'}}>0.00 <span style={{fontSize:'0.9rem',fontWeight:500}}>kgCO₂/yr</span></span>
+                        <span style={{fontSize:'0.85rem',color:'var(--text-secondary)',display:'block',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.5px'}}>Emissions (Scope 3)</span>
+                        <span id="paper-total-emissions" style={{fontSize:'1.6rem',fontWeight:700,color:'var(--primary)',fontFamily:'var(--font-display)'}}>0.000 <span style={{fontSize:'0.9rem',fontWeight:500}}>tCO₂e / yr</span></span>
                       </div>
+                      <p className="paper-sync-note paper-sync-hint">Omit student exam/courseware reams from department logs below to avoid double counting.</p>
                     </div>
                     <div className="table-container" style={{marginTop:'16px'}}>
                       <table className="calc-table" id="paper-table">
                         <thead>
                           <tr>
-                            <th>Location / Department</th>
-                            <th>Paper Consumption (kg/year)</th>
+                            <th>Department / Office Name</th>
+                            <th>Reporting Month</th>
+                            <th>Ream Count</th>
+                            <th>Weight / Ream (kg)</th>
+                            <th>Emission Factor</th>
+                            <th>Notes (Optional)</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
@@ -554,11 +636,13 @@ export default function CalculatorPage() {
                       <table className="calc-table" id="solar-table">
                         <thead>
                           <tr>
-                            <th>Location (Building)</th>
-                            <th>Usage / Application</th>
-                            <th>Panel Capacity (kWh)</th>
+                            <th>Solar Installation Name</th>
+                            <th>Reporting Month</th>
+                            <th>Capacity (kW)</th>
+                            <th>Monthly Gen (kWh)</th>
                             <th>Emission Factor</th>
-                            <th>Avoided Emissions (kgCO₂ Saved)</th>
+                            <th>Avoided Emissions (kgCO₂ Saved / month)</th>
+                            <th>Notes (Optional)</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
@@ -572,7 +656,7 @@ export default function CalculatorPage() {
                     <div className="solar-results-summary" id="solar-results-summary" style={{display:'none',marginTop:'24px',background:'rgba(230, 126, 34, 0.08)',padding:'18px 24px',borderRadius:'16px',border:'1px solid rgba(230, 126, 34, 0.15)'}}>
                       <h4 style={{fontSize:'1.1rem',fontWeight:700,color:'#d35400',marginBottom:'12px',fontFamily:'var(--font-display)'}}>Solar Offset Summary</h4>
                       <div>
-                        <strong>Total Solar Offset Generated:</strong> <span id="solar-sum-offset" style={{fontSize:'1.6rem',fontWeight:700,color:'#d35400',fontFamily:'var(--font-display)'}}>0.00 <span style={{fontSize:'0.9rem',fontWeight:500,color:'var(--text-secondary)'}}>kgCO₂ Saved/yr</span></span>
+                        <strong>Total Solar Offset Generated:</strong> <span id="solar-sum-offset" style={{fontSize:'1.6rem',fontWeight:700,color:'#d35400',fontFamily:'var(--font-display)'}}>0.00 <span style={{fontSize:'0.9rem',fontWeight:500,color:'var(--text-secondary)'}}>kgCO₂ Saved/month</span></span>
                       </div>
                     </div>
                     <div className="form-control file-upload-control" style={{marginTop:'24px',maxWidth:'400px'}}>
@@ -620,10 +704,10 @@ export default function CalculatorPage() {
                         <thead>
                           <tr>
                             <th>Tree Species</th>
-                            <th>Location / Details</th>
-                            <th>Number of Trees</th>
-                            <th>Absorption Factor (kg/year)</th>
+                            <th>Number of Mature Trees</th>
+                            <th>Absorption Factor (kg/tree/year)</th>
                             <th>Annual Absorption (kgCO₂)</th>
+                            <th>Notes (Optional)</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
@@ -685,11 +769,12 @@ export default function CalculatorPage() {
                       <table className="calc-table" id="waste-table">
                         <thead>
                           <tr>
-                            <th>Material Type</th>
-                            <th>Recycling Facility / Location</th>
-                            <th>Quantity Recycled (kg/year)</th>
+                            <th>Material Category</th>
+                            <th>Reporting Month</th>
+                            <th>Monthly Recycled / Composted (kg)</th>
                             <th>Offset Factor (kgCO₂/kg)</th>
-                            <th>Total Offset (kgCO₂ Saved)</th>
+                            <th>Total Offset (kgCO₂ Saved / month)</th>
+                            <th>Notes (Optional)</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
@@ -715,12 +800,14 @@ export default function CalculatorPage() {
                   </div>
                   <div className="header-titles">
                     <h3>Final Tab — Net Carbon Footprint</h3>
-                    <p>Calculated Net Carbon Footprint per Year</p>
+                    <p>Calculated Net Carbon Footprint for the Reporting Period</p>
                   </div>
                 </div>
                 <div className="calc-card-body">
                   <div className="nested-form-section" style={{padding:'24px',borderRadius:'16px',background:'rgba(46, 204, 113, 0.08)',border:'1px solid rgba(46, 204, 113, 0.15)'}}>
                     <h4 className="nested-title" style={{color:'var(--primary)',fontSize:'1.3rem',marginBottom:'20px',fontFamily:'var(--font-display)'}}>Net Carbon Footprint Calculation</h4>
+
+                    <StudentBaselineSwitch />
 
                     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(220px, 1fr))',gap:'20px',marginBottom:'24px'}}>
                       {[
@@ -731,24 +818,25 @@ export default function CalculatorPage() {
                         {id:'final-vehicle-emission',label:'Vehicles Emission'},
                         {id:'final-solar-offset',label:'Solar Panel Offset',color:'#d35400'},
                         {id:'final-trees-offset',label:'Trees Absorption Offset',color:'#16a085'},
+                        {id:'final-waste-offset',label:'Waste Recycling Offset',color:'#16a085'},
                       ].map(({id, label, color}) => (
                         <div key={id} style={{background:'rgba(255,255,255,0.5)',padding:'15px',borderRadius:'12px',border:'1px solid rgba(0,0,0,0.05)'}}>
                           <span style={{fontSize:'0.85rem',color:'var(--text-secondary)',textTransform:'uppercase',fontWeight:600,display:'block',letterSpacing:'0.5px'}}>{label}</span>
-                          <span id={id} style={{display:'block',fontSize:'1.4rem',fontWeight:700,color:color||'var(--dark)',marginTop:'5px',fontFamily:'var(--font-display)'}}>0.00 kgCO₂/yr</span>
+                          <span id={id} style={{display:'block',fontSize:'1.4rem',fontWeight:700,color:color||'var(--dark)',marginTop:'5px',fontFamily:'var(--font-display)'}}>0.00 kgCO₂</span>
                         </div>
                       ))}
                     </div>
 
                     <div style={{borderTop:'1px solid rgba(0,0,0,0.1)',paddingTop:'20px',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'20px'}}>
                       <div>
-                        <h5 style={{fontSize:'1.2rem',fontWeight:700,margin:0,color:'var(--dark)',fontFamily:'var(--font-display)'}}>Net Carbon Footprint per Year</h5>
+                        <h5 style={{fontSize:'1.2rem',fontWeight:700,margin:0,color:'var(--dark)',fontFamily:'var(--font-display)'}}>Net Carbon Footprint for the Reporting Period</h5>
                         <p style={{margin:'5px 0 0 0',fontSize:'0.85rem',color:'var(--text-secondary)'}}>
-                          Formula: (Paper + LPG + Electricity + Generator + Vehicles) - (Solar + Trees)
+                          Formula: (Paper + LPG + Electricity + Generator + Vehicles) - (Solar + Trees + Waste)
                         </p>
                       </div>
                       <div style={{textAlign:'right'}}>
-                        <span id="final-net-footprint" style={{fontSize:'2.2rem',fontWeight:800,color:'var(--primary)',display:'block',fontFamily:'var(--font-display)'}}>0.00 kgCO₂/yr</span>
-                        <span id="final-net-footprint-tons" style={{fontSize:'1.1rem',fontWeight:600,color:'var(--text-secondary)',display:'block',fontFamily:'var(--font-display)'}}>{'(0.000 tons CO₂/yr)'}</span>
+                        <span id="final-net-footprint" style={{fontSize:'2.2rem',fontWeight:800,color:'var(--primary)',display:'block',fontFamily:'var(--font-display)'}}>0.00 kgCO₂</span>
+                        <span id="final-net-footprint-tons" style={{fontSize:'1.1rem',fontWeight:600,color:'var(--text-secondary)',display:'block',fontFamily:'var(--font-display)'}}>{'(0.000 tCO₂e)'}</span>
                       </div>
                     </div>
 
@@ -781,11 +869,10 @@ export default function CalculatorPage() {
                   <div className="grid grid-3" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(220px, 1fr))',gap:'20px',marginTop:'15px'}}>
                     {[
                       {id:'analytics-population',label:'Total Population',sub:'Students + Staff',color:'var(--dark)'},
-                      {id:'analytics-students',label:'Number of Students',sub:'Enrolled Students',color:'var(--dark)'},
                       {id:'analytics-campus-area',label:'Campus Area',sub:'Acres',color:'var(--dark)'},
                       {id:'analytics-builtup-area',label:'Built-up Area',sub:'Square Metres (m²)',color:'var(--dark)'},
                       {id:'analytics-per-capita',label:'Emission per Capita',sub:'tCO₂e / person',color:'#2980b9',bg:'rgba(52, 152, 219, 0.06)',border:'rgba(52, 152, 219, 0.2)'},
-                      {id:'analytics-per-sqm',label:'Emission per m²',sub:'tCO₂e / m²',color:'var(--primary)',bg:'rgba(46, 125, 50, 0.06)',border:'rgba(46, 125, 50, 0.2)'},
+                      {id:'analytics-per-sqm',label:'Emission per m²',sub:'kgCO₂e / m²',color:'var(--primary)',bg:'rgba(46, 125, 50, 0.06)',border:'rgba(46, 125, 50, 0.2)'},
                     ].map(({id,label,sub,color,bg,border}) => (
                       <div key={id} className="card analytics-stat-box" style={{padding:'20px',borderRadius:'12px',background:bg||'rgba(255, 255, 255, 0.5)',border:`1px solid ${border||'rgba(0, 0, 0, 0.05)'}`,display:'flex',flexDirection:'column'}}>
                         <span style={{fontSize:'0.85rem',color:color==='var(--dark)'?'var(--text-secondary)':color,textTransform:'uppercase',fontWeight:600,letterSpacing:'0.5px'}}>{label}</span>
@@ -802,15 +889,15 @@ export default function CalculatorPage() {
                 <div className="summary-widget-container">
                   <div className="summary-stat-box">
                     <span className="stat-label">Gross Emissions</span>
-                    <span className="stat-value text-red" id="summary-gross">0.00 <span className="stat-unit">tCO₂e/yr</span></span>
+                    <span className="stat-value text-red" id="summary-gross">0.00 <span className="stat-unit">tCO₂e</span></span>
                   </div>
                   <div className="summary-stat-box">
                     <span className="stat-label">Clean Offsets</span>
-                    <span className="stat-value text-green" id="summary-offsets">0.00 <span className="stat-unit">tCO₂e/yr</span></span>
+                    <span className="stat-value text-green" id="summary-offsets">0.00 <span className="stat-unit">tCO₂e</span></span>
                   </div>
                   <div className="summary-stat-box highlight">
                     <span className="stat-label">Net Carbon Footprint</span>
-                    <span className="stat-value" id="summary-net">0.00 <span className="stat-unit">tCO₂e/yr</span></span>
+                    <span className="stat-value" id="summary-net">0.00 <span className="stat-unit">tCO₂e</span></span>
                   </div>
                   <div className="summary-actions" style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
                     <button className="btn btn-secondary" id="btn-view-summary-report-sticky" style={{background:'#3b82f6',borderColor:'#2563eb',color:'#ffffff',fontWeight:700,padding:'8px 14px',fontSize:'0.85rem'}}>👁️ View Report (New Tab)</button>
@@ -837,16 +924,16 @@ export default function CalculatorPage() {
                 <div className="calc-card-body">
                   <div className="formulas-container">
                     <div className="formula-box">
-                      <p><strong>Emission per Day</strong> = Number of Vehicles &times; Average Distance &times; Emission Factor</p>
+                      <p><strong>Emission per Day</strong> = Vehicle Count &times; Distance (km/day) &times; Emission Factor &times; 0.0485</p>
                     </div>
                     <div className="formula-box">
-                      <p><strong>Emission per Month</strong> = Emission per Day &times; 20 (working days)</p>
+                      <p><strong>Emission per Month</strong> = Emission per Day &times; Operating Days / Month</p>
                     </div>
                     <div className="formula-box">
-                      <p><strong>Emission per Year</strong> = Emission per Day &times; 240 (working days)</p>
+                      <p><strong>Reporting Period Total</strong> = Sum of the monthly entries in the reporting period</p>
                     </div>
                     <div className="formula-box">
-                      <p><strong>Emission per Year (tons CO₂)</strong> = Emission per Year (kg CO₂) &divide; 1000</p>
+                      <p><strong>Emission (tCO₂e)</strong> = Emission (kg CO₂) &divide; 1000</p>
                     </div>
                   </div>
                 </div>
@@ -890,69 +977,7 @@ export default function CalculatorPage() {
       <div className="toast-container" id="toast-container"></div>
 
       {/* Footer */}
-      <footer className="footer">
-        <div className="container">
-          <div className="footer-grid">
-            <div className="footer-col brand-col">
-              <Link href="/#home" className="logo">
-                <svg className="logo-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 3.5 1 8.5C18.4 18 14.5 20 11 20z"></path>
-                </svg>
-                <span>Carbon<span>Track</span></span>
-              </Link>
-              <p className="quote">&quot;Small actions create a greener future.&quot;</p>
-              <p className="footer-about">An academic research portal focused on localized carbon indices and smart consumption models.</p>
-            </div>
-            <div className="footer-col">
-              <h4>Quick Links</h4>
-              <ul className="footer-links">
-                <li><Link href="/#home">Home</Link></li>
-                <li><Link href="/#about">About Platform</Link></li>
-                <li><Link href="/calculator" className="active">Footprint Calculator</Link></li>
-                <li><Link href="/#methodology">Our Methodology</Link></li>
-                <li><Link href="/#features">Core Features</Link></li>
-                <li><Link href="/#privacy">Privacy Governance</Link></li>
-              </ul>
-            </div>
-            <div className="footer-col">
-              <h4>Contact &amp; Research</h4>
-              <ul className="footer-contact">
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="footer-icon">
-                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                    <polyline points="22,6 12,13 2,6"></polyline>
-                  </svg>
-                  <span>code2carbon@gmail.com</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="footer-icon">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                    <circle cx="12" cy="10" r="3"></circle>
-                  </svg>
-                  <span>University Research Hub, Campus Green</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="footer-icon">
-                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-                  </svg>
-                  <span>+1 (555) 234-9876</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div className="footer-bottom">
-            <div>&copy; 2026 Code2Carbon Platform. Developed for the Environmental Sciences Research Project. All rights reserved.</div>
-            <div className="footer-socials">
-              <a href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="Github Link">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
-              </a>
-              <a href="https://x.com" target="_blank" rel="noopener noreferrer" aria-label="Twitter Link">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"></path></svg>
-              </a>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

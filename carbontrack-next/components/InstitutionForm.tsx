@@ -4,13 +4,16 @@
  * Institution form shared by onboarding (create) and the workspace profile (edit).
  * Sections and rules follow the Flutter app: institution_onboarding_screen.dart (create) and
  * institution_profile_card.dart (edit). The reporting period section only appears when creating;
- * later periods are added from the workspace. Location and Uploads are web extras used by the report.
+ * later periods are added from the workspace. Logo / campus photo / layout plan match the app's
+ * institution attachments (shown in the generated report).
  */
 
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import {
   DEMO_MODE,
   ORG_TYPES,
+  PERIOD_MAX_DATE,
+  PERIOD_MIN_DATE,
   validateOptionalEmail,
   validateOptionalNonNegative,
   validatePeriodDates,
@@ -40,10 +43,6 @@ type Values = {
   studentCount: string;
   facultyCount: string;
   totalPopulation: string;
-  mapsLink: string;
-  latitude: string;
-  longitude: string;
-  elevation: string;
 };
 type Errors = Partial<Record<keyof Values, string>>;
 
@@ -74,10 +73,6 @@ const initialValues = (org: Organization | undefined, email: string): Values => 
   studentCount: txt(org?.studentCount),
   facultyCount: txt(org?.facultyCount),
   totalPopulation: txt(org?.totalPopulation),
-  mapsLink: txt(org?.mapsLink),
-  latitude: txt(org?.latitude),
-  longitude: txt(org?.longitude),
-  elevation: txt(org?.elevation),
 });
 
 const validate = (v: Values, withPeriod: boolean): Errors => {
@@ -163,10 +158,6 @@ export default function InstitutionForm({ org, defaultEmail = '', submitLabel, o
       studentCount: num(v.studentCount),
       facultyCount: num(v.facultyCount),
       totalPopulation: num(v.totalPopulation),
-      latitude: v.latitude.trim(),
-      longitude: v.longitude.trim(),
-      elevation: v.elevation.trim(),
-      mapsLink: v.mapsLink.trim(),
       logo,
       photo,
       layoutName,
@@ -256,8 +247,8 @@ export default function InstitutionForm({ org, defaultEmail = '', submitLabel, o
           </legend>
           {field('periodName', 'Reporting Period Name', { placeholder: 'e.g. FY 2026-27' }, true)}
           <div className="ws-row">
-            {field('periodStart', 'Start Date', { type: 'date' })}
-            {field('periodEnd', 'End Date', { type: 'date' })}
+            {field('periodStart', 'Start Date', { type: 'date', min: PERIOD_MIN_DATE, max: PERIOD_MAX_DATE })}
+            {field('periodEnd', 'End Date', { type: 'date', min: PERIOD_MIN_DATE, max: PERIOD_MAX_DATE })}
           </div>
         </fieldset>
       )}
@@ -272,27 +263,15 @@ export default function InstitutionForm({ org, defaultEmail = '', submitLabel, o
           {field('builtUpArea', 'Built-up Area (m²)', { type: 'number', min: 0, step: 'any' })}
         </div>
         <div className="ws-row">
-          {field('studentCount', 'Students', { type: 'number', min: 0 })}
-          {field('facultyCount', 'Faculty & Staff', { type: 'number', min: 0 })}
+          {field('studentCount', 'Students', { type: 'number', min: 0, step: 1 })}
+          {field('facultyCount', 'Faculty & Staff', { type: 'number', min: 0, step: 1 })}
         </div>
         {field('totalPopulation', 'Total Campus Population', {
           type: 'number',
           min: 0,
+          step: 1,
           placeholder: 'Combined students, faculty, and residential staff',
         })}
-      </fieldset>
-
-      {/* Web extras used by the calculator's PDF report */}
-      <fieldset className="ws-fieldset">
-        <legend>
-          Location <small>Optional · shown in the generated report</small>
-        </legend>
-        {field('mapsLink', 'Google Location Link', { type: 'url', placeholder: 'Google Maps location link' })}
-        <div className="ws-row ws-row-3">
-          {field('latitude', 'Latitude', { type: 'number', step: 'any' })}
-          {field('longitude', 'Longitude', { type: 'number', step: 'any' })}
-          {field('elevation', 'Elevation (m)', { type: 'number' })}
-        </div>
       </fieldset>
 
       <fieldset className="ws-fieldset">
