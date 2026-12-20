@@ -31,8 +31,9 @@ Known loose wiring: `calculator.js` calls `window.processSubmissionAndGenerateRe
 
 ## Supabase projects (important)
 
-- `ifwnhzjfwluqjhsfykbw` is the OLD, discarded project; its domain no longer resolves. `calculator.js`, `report-generator.js` and `supabase/README.md` still reference it, so calculator submissions fail and reports always use the deterministic fallback.
-- `fggmzmhznyruueiouhvz` is the NEW project used by the mobile app (`code2carbon-app/lib/core/constants/api_constants.dart`). As of 2026-12-19 it has email/password auth on and Google off. It does not yet have an `emissions_submissions` table or the `generate-insights` function, so pointing the calculator or report at it needs those created first.
+- `fggmzmhznyruueiouhvz` is the project the website and the mobile app (`code2carbon-app/lib/core/constants/api_constants.dart`) both use. `carbontrack/supabase-client.js` is the ONLY place holding its URL and publishable key; it creates one client as `window.ctSupabase` plus `window.ctSupabaseConfig` (`url`, `publishableKey`). Pages must load the pinned supabase-js CDN build, then `supabase-client.js`, before any other script. Never create a second client.
+- As of 2026-12-20 the project has email/password auth on and Google off, but no `emissions_submissions` table and no `generate-insights` function. The calculator shows a friendly "online saving is not set up yet" toast, and the report falls back to the built-in insights.
+- `ifwnhzjfwluqjhsfykbw` is the OLD, discarded project (domain no longer resolves); only `supabase/README.md` still mentions it.
 - Only use publishable/anon keys (`sb_publishable_…`) in website code. Don't change the mobile app or the Supabase database, auth settings or RLS policies from this repo without explicit approval.
 
 ## My tasks
