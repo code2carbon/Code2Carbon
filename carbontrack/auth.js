@@ -48,6 +48,7 @@
         session: null,
         user: null,
         displayName: '',
+        profile: null,          // { full_name, phone } from public.profiles
         memberships: [],
         activeMembership: null,
         membershipError: null,
@@ -167,6 +168,7 @@
             user: state.user,
             isSignedIn: !!state.session,
             displayName: state.displayName,
+            profile: state.profile ? Object.assign({}, state.profile) : null,
             email: state.user ? state.user.email : null,
             memberships: state.memberships.slice(),
             activeMembership: active,
@@ -207,22 +209,23 @@
     }
 
     // Same as the app's fetchOrEnsureProfile: read profiles, create it if missing.
-    async function loadProfileName(user) {
+    // Returns { full_name, phone } (phone may be null).
+    async function loadProfile(user) {
         const fallback = fallbackName(user);
         try {
             const { data, error } = await sb.from('profiles')
-                .select('id, full_name').eq('id', user.id).maybeSingle();
+                .select('id, full_name, phone').eq('id', user.id).maybeSingle();
             if (error) throw error;
-            if (data) return (data.full_name || '').trim() || fallback;
+            if (data) return { full_name: (data.full_name || '').trim() || fallback, phone: data.phone || null };
 
             const ins = await sb.from('profiles')
                 .upsert({ id: user.id, full_name: fallback }, { onConflict: 'id' })
-                .select('id, full_name').maybeSingle();
+                .select('id, full_name, phone').maybeSingle();
             if (ins.error) throw ins.error;
-            return (ins.data && ins.data.full_name) || fallback;
+            return { full_name: (ins.data && ins.data.full_name) || fallback, phone: (ins.data && ins.data.phone) || null };
         } catch (e) {
             console.warn('[CTAuth] profile notice:', e);
-            return fallback;
+            return { full_name: fallback, phone: null };
         }
     }
 
@@ -244,7 +247,8 @@
         state.membershipError = null;
         emit();
 
-        state.displayName = await loadProfileName(user);
+        state.profile = await loadProfile(user);
+        state.displayName = state.profile.full_name;
         try {
             state.memberships = await loadMemberships(user.id);
         } catch (e) {
@@ -286,6 +290,7 @@
             loadedUserId = null;
             campusPromptShown = false;
             state.displayName = '';
+            state.profile = null;
             state.memberships = [];
             state.activeMembership = null;
             state.membershipError = null;
@@ -336,50 +341,16 @@
         navLinks().forEach(link => {
             link.dataset.ctHref = link.getAttribute('href') || 'index.html#login';
             link.dataset.ctText = link.textContent.trim() || 'Login';
-            link.addEventListener('click', (e) => {
-                if (link.dataset.ctAction === 'logout') {
-                    e.preventDefault();
-                    logout();
-                }
-            });
         });
     }
 
+    // Signed out: the normal "Login" links. Signed in: they are hidden and
+    // profile-menu.js shows ONE profile button (avatar + first name) instead.
     function renderNavbar(s) {
-        const desktop = $('login-nav-trigger');
-        let chip = $('ct-nav-user');
-
-        if (s.isSignedIn && desktop && !chip) {
-            chip = el('button', { type: 'button', id: 'ct-nav-user', class: 'ct-nav-user' });
-            chip.addEventListener('click', () => {
-                if (!getState().hasCampus) openCampusSetup();
-            });
-            desktop.parentNode.insertBefore(chip, desktop);
-        }
-        if (chip) {
-            chip.hidden = !s.isSignedIn;
-            if (s.isSignedIn) {
-                const campus = s.activeInstitution ? s.activeInstitution.name
-                    : (s.loading ? 'Loading…' : 'Set up campus');
-                chip.textContent = `${s.displayName || s.email} · ${campus}`;
-                chip.title = s.hasCampus
-                    ? `Signed in as ${s.email} (${s.role}) at ${campus}`
-                    : 'Your account is not linked to a campus yet. Click to set one up.';
-                chip.classList.toggle('ct-nav-user-action', !s.hasCampus && !s.loading);
-            }
-        }
-
         navLinks().forEach(link => {
-            if (s.isSignedIn) {
-                link.textContent = link.classList.contains('nav-btn-login-mobile')
-                    ? `Logout (${s.displayName || s.email})` : 'Logout';
-                link.setAttribute('href', '#');
-                link.dataset.ctAction = 'logout';
-            } else {
-                link.textContent = link.dataset.ctText || 'Login';
-                link.setAttribute('href', link.dataset.ctHref || 'index.html#login');
-                delete link.dataset.ctAction;
-            }
+            link.textContent = link.dataset.ctText || 'Login';
+            link.setAttribute('href', link.dataset.ctHref || 'index.html#login');
+            link.classList.toggle('ct-hidden-signed-in', s.isSignedIn);
         });
     }
 
@@ -1034,7 +1005,11 @@
         onChange(fn) { if (typeof fn === 'function') listeners.push(fn); },
         logout,
         openCampusSetup,
-        refresh: () => refreshUserContext({ promptForCampus: false })
+        refresh: () => refreshUserContext({ promptForCampus: false }),
+        // Shared helpers for profile-menu.js and later pages
+        institutionTypes: INSTITUTION_TYPES.slice(),
+        friendlyError,
+        toast
     };
 
     if (document.readyState === 'loading') {

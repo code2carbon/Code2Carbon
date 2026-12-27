@@ -7,8 +7,7 @@
    display:flex on them (e.g. .form-control, .login-form). */
 .login-card [hidden],
 .ct-modal-overlay[hidden],
-.ct-modal-card [hidden],
-.ct-nav-user[hidden] {
+.ct-modal-card [hidden] {
     display: none !important;
 }
 
@@ -69,28 +68,157 @@
 .ct-auth-signed-in-campus { color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 22px; }
 .ct-auth-signed-in-actions { display: flex; flex-direction: column; gap: 12px; }
 
-/* Navbar "Name · Campus" chip, next to the Logout button */
-.ct-nav-user {
-    max-width: 260px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    background: none;
-    border: none;
-    padding: 0;
-    font-family: inherit;
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    cursor: default;
-}
-.ct-nav-user.ct-nav-user-action {
+/* While signed in, the "Login" links are replaced by the profile button */
+.ct-hidden-signed-in { display: none !important; }
+
+/* Navbar profile button (profile-menu.js) — same green pill as .btn-login-nav */
+.ct-profile { position: relative; }
+.ct-profile[hidden],
+.ct-profile [hidden] { display: none !important; }
+
+.ct-profile-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(46, 125, 50, 0.1);
     color: var(--primary);
+    padding: 4px 14px 4px 4px;
+    border-radius: 20px;
+    border: 1px solid rgba(46, 125, 50, 0.15);
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
     cursor: pointer;
-    text-decoration: underline;
+    transition: var(--transition);
+    max-width: 220px;
 }
+.ct-profile-btn:hover,
+.ct-profile-btn[aria-expanded="true"] {
+    background: var(--primary);
+    color: var(--white);
+    border-color: var(--primary);
+}
+.ct-profile-btn:hover .ct-avatar,
+.ct-profile-btn[aria-expanded="true"] .ct-avatar {
+    background: var(--white);
+    color: var(--primary);
+}
+.ct-profile-first { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ct-profile-caret { font-size: 0.75rem; }
+
+.ct-avatar {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: var(--white);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    transition: var(--transition);
+}
+.ct-avatar-lg { width: 46px; height: 46px; font-size: 1rem; }
+
+/* Dropdown */
+.ct-profile-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 360px;
+    max-height: calc(100vh - 110px);
+    overflow-y: auto;
+    background: var(--white);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: 16px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+    padding: 8px;
+    z-index: 2000;
+    text-align: left;
+}
+.ct-pm-header {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px;
+    border-bottom: 1px solid #eef2f0;
+    margin-bottom: 6px;
+}
+.ct-pm-who { display: flex; flex-direction: column; min-width: 0; }
+.ct-pm-who strong { color: var(--dark); font-size: 0.98rem; }
+.ct-pm-email, .ct-pm-campus { font-size: 0.82rem; color: var(--text-secondary); word-break: break-word; }
+.ct-pm-campus { color: var(--primary); font-weight: 600; text-transform: none; }
+
+.ct-pm-item {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 11px 12px;
+    border: none;
+    border-radius: 10px;
+    background: none;
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--dark);
+    cursor: pointer;
+    text-align: left;
+}
+.ct-pm-item:hover, .ct-pm-item-open { background: var(--primary-light); }
+.ct-pm-chev { transition: transform 0.2s ease; color: var(--text-muted); }
+.ct-pm-item-open .ct-pm-chev { transform: rotate(90deg); }
+.ct-pm-setup { color: var(--primary); }
+.ct-pm-logout { color: #b91c1c; border-top: 1px solid #eef2f0; border-radius: 0 0 10px 10px; margin-top: 6px; }
+.ct-pm-logout:hover { background: #fef2f2; }
+
+.ct-pm-panel { padding: 6px 12px 14px; }
+.ct-pm-form { display: flex; flex-direction: column; gap: 12px; }
+.ct-pm-form .form-control label { font-size: 0.8rem; }
+.ct-pm-form .form-control input,
+.ct-pm-form .form-control select {
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: none;
+    font-family: var(--font-sans);
+    font-size: 0.9rem;
+    background-color: var(--white);
+    width: 100%;
+    box-sizing: border-box;
+}
+.ct-pm-form .form-control input:focus,
+.ct-pm-form .form-control select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.15);
+}
+.ct-pm-form-row { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.ct-pm-save { padding: 8px 20px; font-size: 0.88rem; }
+.ct-pm-msg { font-size: 0.85rem; font-weight: 600; margin-right: auto; }
+.ct-pm-msg-ok { color: var(--primary); }
+.ct-pm-msg-error { color: #b91c1c; margin-right: 0; }
+.ct-pm-form-row:has(.ct-pm-msg-error) { flex-wrap: wrap; }
+
+.ct-pm-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 0.86rem; margin: 0; }
+.ct-pm-dl dt { color: var(--text-muted); }
+.ct-pm-dl dd { margin: 0; color: var(--dark); font-weight: 600; word-break: break-word; }
+.ct-pm-note { margin-top: 10px; font-size: 0.8rem; color: var(--text-muted); }
+
+/* Phones: avatar only next to the hamburger; dropdown spans the screen */
 @media (max-width: 768px) {
-    .ct-nav-user { display: none; }
+    .ct-profile-btn { padding: 3px; }
+    .ct-profile-first, .ct-profile-caret { display: none; }
+    .ct-profile-menu {
+        position: fixed;
+        top: 76px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-height: calc(100vh - 96px);
+    }
 }
 
 /* Campus setup popup */
