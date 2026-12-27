@@ -23,6 +23,37 @@
     const SUPABASE_URL = 'https://fggmzmhznyruueiouhvz.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_N8Vz2cICuvNovpPAn-b2oA_uyr178H3';
 
+    // Save the address-bar "#..." part BEFORE Supabase reads and clears it.
+    // Email links (verify account / reset password) put their result there,
+    // e.g. "#access_token=...&type=recovery" or "#error_code=otp_expired".
+    window.ctInitialHash = window.location.hash || '';
+
+    // "Remember me": ticked (or never chosen) = stay signed in after the
+    // browser is closed (localStorage). Unticked = signed in only until the
+    // browser is closed (sessionStorage). A page refresh keeps you signed in
+    // either way. auth.js writes the choice to REMEMBER_KEY before signing in.
+    const REMEMBER_KEY = 'ct_remember_me';
+    function safe(fn, fallback) {
+        try { return fn(); } catch (e) { return fallback; }
+    }
+    const authStorage = {
+        getItem(key) {
+            return safe(() => window.localStorage.getItem(key), null) ??
+                   safe(() => window.sessionStorage.getItem(key), null);
+        },
+        setItem(key, value) {
+            const remember = safe(() => window.localStorage.getItem(REMEMBER_KEY), null) !== '0';
+            const keep = remember ? window.localStorage : window.sessionStorage;
+            const drop = remember ? window.sessionStorage : window.localStorage;
+            safe(() => keep.setItem(key, value));
+            safe(() => drop.removeItem(key));
+        },
+        removeItem(key) {
+            safe(() => window.localStorage.removeItem(key));
+            safe(() => window.sessionStorage.removeItem(key));
+        }
+    };
+
     let client = null;
     let problem = null;
 
@@ -38,7 +69,8 @@
                 auth: {
                     persistSession: true,     // stay signed in after a refresh
                     autoRefreshToken: true,
-                    detectSessionInUrl: true  // needed later for password-reset links
+                    detectSessionInUrl: true, // finish verify-email / reset-password links
+                    storage: authStorage      // honours "Remember me" (see above)
                 }
             });
         } catch (e) {
@@ -55,6 +87,7 @@
         isConfigured: client !== null,
         url: SUPABASE_URL,
         publishableKey: SUPABASE_PUBLISHABLE_KEY,
+        rememberKey: REMEMBER_KEY,
         problem: problem
     });
 })();

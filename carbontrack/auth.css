@@ -1,0 +1,195 @@
+/* ==========================================================================
+   CarbonTrack — styles for the real login (auth.js)
+   Small additions only; colours, buttons and cards come from styles.css.
+   ========================================================================== */
+
+/* Elements hidden by auth.js must stay hidden even if styles.css sets
+   display:flex on them (e.g. .form-control, .login-form). */
+.login-card [hidden],
+.ct-modal-overlay[hidden],
+.ct-modal-card [hidden],
+.ct-nav-user[hidden] {
+    display: none !important;
+}
+
+/* Text inputs in the login card and campus popup look like the site's
+   existing number inputs and selects. */
+.login-card .form-control input[type="text"],
+.login-card .form-control input[type="email"],
+.login-card .form-control input[type="password"],
+.ct-modal-card .form-control input,
+.ct-modal-card .form-control select {
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: none;
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+    background-color: var(--white);
+    transition: var(--transition);
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.ct-modal-card .form-control input:focus,
+.ct-modal-card .form-control select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.15);
+}
+
+/* Message box in the login card / reset page */
+.ct-auth-status {
+    margin: 0 0 20px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    text-align: left;
+    border: 1px solid transparent;
+}
+.ct-auth-status-info    { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+.ct-auth-status-success { background: var(--primary-light); border-color: rgba(46, 125, 50, 0.25); color: #14532d; }
+.ct-auth-status-error   { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.ct-auth-status-action  { font-weight: 700; text-decoration: underline; color: inherit; }
+
+/* Toast colours for error / info (styles.css only colours success) */
+.toast.ct-toast-error { border-left: 4px solid #ef4444; }
+.toast.ct-toast-info  { border-left: 4px solid #3b82f6; }
+
+/* Disabled "coming soon" Google button */
+.btn-google:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Signed-in panel inside the login card */
+.ct-auth-signed-in { text-align: center; }
+.ct-auth-signed-in-who { font-weight: 700; color: var(--dark); margin-bottom: 6px; word-break: break-word; }
+.ct-auth-signed-in-campus { color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 22px; }
+.ct-auth-signed-in-actions { display: flex; flex-direction: column; gap: 12px; }
+
+/* Navbar "Name · Campus" chip, next to the Logout button */
+.ct-nav-user {
+    max-width: 260px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: default;
+}
+.ct-nav-user.ct-nav-user-action {
+    color: var(--primary);
+    cursor: pointer;
+    text-decoration: underline;
+}
+@media (max-width: 768px) {
+    .ct-nav-user { display: none; }
+}
+
+/* Campus setup popup */
+body.ct-modal-open { overflow: hidden; }
+
+.ct-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.ct-modal-card {
+    background: var(--white);
+    border-radius: 20px;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25);
+    width: 100%;
+    max-width: 620px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 28px 32px;
+}
+.ct-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+.ct-modal-header h3 { font-size: 1.35rem; }
+.ct-modal-close {
+    background: none;
+    border: none;
+    font-size: 1.8rem;
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+.ct-modal-lead { color: var(--text-secondary); margin-bottom: 18px; }
+.ct-modal-hint { margin-top: 16px; font-size: 0.88rem; color: var(--primary); font-weight: 600; }
+
+.ct-choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ct-choice {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+    padding: 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(46, 125, 50, 0.2);
+    background: var(--primary-light);
+    cursor: pointer;
+    font-family: inherit;
+    transition: var(--transition);
+}
+.ct-choice:hover { border-color: var(--primary); transform: translateY(-2px); }
+.ct-choice strong { color: var(--dark); font-size: 1rem; }
+.ct-choice span { color: var(--text-secondary); font-size: 0.85rem; }
+
+.ct-modal-form { display: flex; flex-direction: column; gap: 14px; }
+.ct-modal-section {
+    margin-top: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--primary);
+}
+.ct-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ct-field-hint { color: var(--text-muted); font-size: 0.8rem; }
+.ct-modal-error {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    font-size: 0.88rem;
+}
+.ct-modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 6px; }
+
+.ct-pending {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    font-size: 0.88rem;
+    color: #1e3a8a;
+}
+.ct-pending-title { font-weight: 700; margin-bottom: 6px; }
+
+@media (max-width: 576px) {
+    .ct-choice-grid, .ct-grid-2 { grid-template-columns: 1fr; }
+    .ct-modal-card { padding: 22px 18px; }
+}
+
+/* Reset-password page: the card fills the screen like the login section */
+.ct-reset-page { min-height: 100vh; display: flex; align-items: center; }
+.ct-reset-page .container { width: 100%; }
