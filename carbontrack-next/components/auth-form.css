@@ -1,0 +1,30 @@
+/* Error banner shared by the sign-in and sign-up forms. */
+.login-form .auth-error {
+    padding: 11px 14px;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: #b91c1c;
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    border-radius: 12px;
+}
+
+.login-form .auth-note {
+    padding: 11px 14px;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: #065f46;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.28);
+    border-radius: 12px;
+}
+
+.login-form input[readonly] {
+    color: #64748b;
+    background: #f1f5f9;
+}
+
+.login-form button[disabled] {
+    opacity: 0.7;
+    cursor: progress;
+}

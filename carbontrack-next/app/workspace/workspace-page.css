@@ -1,0 +1,582 @@
+/* ==========================================================================
+   Workspace page (app/workspace/page.tsx)
+   One vertical stack on a shared grid: every row uses the same column count
+   and gap, so tiles and cards line up edge to edge.
+   Colours come from the shared --cp-* palette (light and dark theme).
+   ========================================================================== */
+
+.team-page .wsp {
+    --wsp-gap: 24px;
+    --wsp-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--wsp-gap);
+}
+
+/* ---------- Rows ---------- */
+.team-page .wsp-row4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--wsp-gap);
+    align-items: stretch;
+}
+
+.team-page .wsp-section-title {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: calc(var(--wsp-gap) * -0.4);
+}
+
+.team-page .wsp-section-title h3 {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cp-muted);
+}
+
+.team-page .wsp-section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--cp-border);
+}
+
+/* ---------- 1. Institution banner ---------- */
+.team-page .wsp-banner {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 22px;
+    padding: 30px 32px;
+    border-radius: var(--wsp-radius);
+    color: #ecfdf5;
+    background:
+        radial-gradient(520px 260px at 100% 0%, rgba(52, 211, 153, 0.35), transparent 70%),
+        radial-gradient(420px 220px at 0% 100%, rgba(13, 148, 136, 0.35), transparent 70%),
+        linear-gradient(135deg, #064e3b 0%, #065f46 45%, #047857 100%);
+    box-shadow: var(--cp-shadow-lg);
+}
+
+/* soft leaf pattern */
+.team-page .wsp-banner::after {
+    content: '';
+    position: absolute;
+    right: -40px;
+    bottom: -60px;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    border: 38px solid rgba(255, 255, 255, 0.05);
+    pointer-events: none;
+}
+
+.team-page .wsp-banner-id {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-width: 0;
+    flex: 1 1 360px;
+}
+
+.team-page .wsp-logo {
+    flex-shrink: 0;
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+    object-fit: cover;
+    background: #fff;
+    border: 3px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.team-page .wsp-logo-initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-display, inherit);
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #064e3b;
+    background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+}
+
+.team-page .wsp-banner-text {
+    min-width: 0;
+}
+
+.team-page .wsp-kicker {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #a7f3d0;
+}
+
+.team-page .wsp-banner-text h2 {
+    margin: 4px 0 6px;
+    font-family: var(--font-display, inherit);
+    font-size: clamp(1.45rem, 2.4vw, 2rem);
+    font-weight: 800;
+    line-height: 1.15;
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+
+.team-page .wsp-banner-text p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0;
+    font-size: 0.92rem;
+    color: rgba(236, 253, 245, 0.85);
+}
+
+.team-page .wsp-banner-text p span + span::before {
+    content: '•';
+    margin-right: 16px;
+    opacity: 0.6;
+}
+
+.team-page .wsp-banner-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.team-page .wsp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #ecfdf5;
+    text-decoration: none;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(6px);
+}
+
+.team-page .wsp-chip em {
+    font-style: normal;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.team-page .wsp-chip-btn,
+.team-page .wsp-chip-select,
+.team-page .wsp-chip-solid {
+    cursor: pointer;
+    transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.team-page .wsp-chip-btn:hover,
+.team-page .wsp-chip-select:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.team-page .wsp-chip-select {
+    appearance: none;
+    padding-right: 36px;
+    max-width: 240px;
+    text-overflow: ellipsis;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ecfdf5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") right 14px center / 14px no-repeat,
+        rgba(255, 255, 255, 0.12);
+}
+
+.team-page .wsp-chip-select option {
+    color: #0f1f1a;
+}
+
+.team-page .wsp-chip-solid {
+    color: #064e3b;
+    background: #ecfdf5;
+    border-color: #ecfdf5;
+}
+
+.team-page .wsp-chip-solid:hover {
+    transform: translateY(-1px);
+    background: #fff;
+}
+
+.team-page .wsp-chip:focus-visible {
+    outline: 2px solid #a7f3d0;
+    outline-offset: 2px;
+}
+
+/* ---------- 2. Stat tiles ---------- */
+.team-page .wsp-stat {
+    --tone: var(--cp-accent);
+    --tone-soft: var(--cp-accent-soft);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-height: 168px;
+    padding: 22px 22px 20px;
+    font: inherit;
+    text-align: left;
+    color: var(--cp-text);
+    text-decoration: none;
+    background: var(--cp-surface);
+    border: 1px solid var(--cp-border);
+    border-radius: var(--wsp-radius);
+    box-shadow: var(--cp-shadow);
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.team-page .wsp-stat::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: var(--tone);
+}
+
+.team-page a.wsp-stat:hover,
+.team-page button.wsp-stat:hover {
+    transform: translateY(-3px);
+    border-color: var(--tone);
+    box-shadow: var(--cp-shadow-lg);
+}
+
+.team-page button.wsp-stat {
+    cursor: pointer;
+}
+
+.team-page .wsp-stat-green { --tone: #10b981; --tone-soft: rgba(16, 185, 129, 0.12); }
+.team-page .wsp-stat-blue { --tone: #0ea5e9; --tone-soft: rgba(14, 165, 233, 0.12); }
+.team-page .wsp-stat-amber { --tone: #f59e0b; --tone-soft: rgba(245, 158, 11, 0.14); }
+.team-page .wsp-stat-violet { --tone: #8b5cf6; --tone-soft: rgba(139, 92, 246, 0.12); }
+
+.team-page .wsp-stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    color: var(--tone);
+    background: var(--tone-soft);
+}
+
+.team-page .wsp-stat-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cp-muted);
+}
+
+.team-page .wsp-stat-value {
+    font-family: var(--font-display, inherit);
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--cp-ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.team-page .wsp-stat-value small {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--cp-muted);
+}
+
+.team-page .wsp-stat-sub {
+    margin-top: auto;
+    padding-top: 6px;
+    font-size: 0.85rem;
+    color: var(--cp-muted);
+}
+
+.team-page .wsp-progress {
+    display: block;
+    width: 100%;
+    height: 6px;
+    margin-top: 10px;
+    border-radius: 999px;
+    background: var(--tone-soft);
+    overflow: hidden;
+}
+
+.team-page .wsp-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--tone);
+}
+
+/* ---------- 3. Quick actions ---------- */
+.team-page .wsp-action {
+    --tone: #10b981;
+    --tone-soft: rgba(16, 185, 129, 0.12);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 168px;
+    padding: 22px 22px 20px;
+    color: var(--cp-text);
+    text-decoration: none;
+    background:
+        radial-gradient(240px 140px at 100% 0%, var(--tone-soft), transparent 70%),
+        var(--cp-surface);
+    border: 1px solid var(--cp-border);
+    border-radius: var(--wsp-radius);
+    box-shadow: var(--cp-shadow-sm);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.team-page .wsp-action:hover {
+    transform: translateY(-3px);
+    border-color: var(--tone);
+    box-shadow: var(--cp-shadow-lg);
+}
+
+.team-page .wsp-action:focus-visible,
+.team-page .wsp-stat:focus-visible {
+    outline: 2px solid var(--tone);
+    outline-offset: 3px;
+}
+
+.team-page .wsp-action-green { --tone: #10b981; --tone-soft: rgba(16, 185, 129, 0.13); }
+.team-page .wsp-action-blue { --tone: #0ea5e9; --tone-soft: rgba(14, 165, 233, 0.13); }
+.team-page .wsp-action-violet { --tone: #8b5cf6; --tone-soft: rgba(139, 92, 246, 0.13); }
+.team-page .wsp-action-amber { --tone: #f59e0b; --tone-soft: rgba(245, 158, 11, 0.15); }
+
+.team-page .wsp-action-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 8px;
+    border-radius: 14px;
+    color: #fff;
+    background: var(--tone);
+    box-shadow: 0 8px 18px var(--tone-soft);
+}
+
+.team-page .wsp-action strong {
+    font-size: 1.02rem;
+    color: var(--cp-ink);
+}
+
+.team-page .wsp-action > span:not([class]) {
+    font-size: 0.87rem;
+    line-height: 1.45;
+    color: var(--cp-muted);
+    padding-right: 28px;
+}
+
+.team-page .wsp-action-go {
+    position: absolute;
+    right: 18px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    color: var(--tone);
+    background: var(--tone-soft);
+    transition: transform 0.2s ease;
+}
+
+.team-page .wsp-action:hover .wsp-action-go {
+    transform: translateX(3px);
+}
+
+/* ---------- 4. Activity card ---------- */
+.team-page .wsp-card {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    height: 100%;
+}
+
+
+.team-page .wsp-empty {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 1px dashed var(--cp-border-strong);
+    color: var(--cp-muted);
+    font-size: 0.9rem;
+}
+
+.team-page .wsp-empty strong {
+    display: block;
+    color: var(--cp-ink);
+}
+
+.team-page .wsp-empty-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: #0d9488;
+    background: rgba(13, 148, 136, 0.1);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+    .team-page .wsp-row4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .team-page .wsp-banner-actions {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 600px) {
+    .team-page .wsp {
+        --wsp-gap: 16px;
+    }
+
+    .team-page .wsp-row4 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .team-page .wsp-banner {
+        padding: 22px 20px;
+    }
+
+    .team-page .wsp-logo {
+        width: 56px;
+        height: 56px;
+    }
+
+    .team-page .wsp-stat,
+    .team-page .wsp-action {
+        min-height: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .team-page .wsp-stat,
+    .team-page .wsp-action,
+    .team-page .wsp-action-go,
+    .team-page .wsp-chip-solid {
+        transition: none;
+    }
+}
+
+/* ---------- Overview / Team tabs ---------- */
+.team-page .wsp-tabs {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    background: var(--cp-surface);
+    border: 1px solid var(--cp-border);
+    box-shadow: var(--cp-shadow-sm);
+}
+
+.team-page .wsp-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--cp-muted);
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+.team-page .wsp-tabs button:hover {
+    color: var(--cp-ink);
+    background: var(--cp-surface-2);
+}
+
+.team-page .wsp-tabs button.active {
+    color: #fff;
+    background: linear-gradient(135deg, #059669, #047857);
+    box-shadow: 0 6px 16px rgba(4, 120, 87, 0.25);
+}
+
+.team-page .wsp-tabs button:focus-visible {
+    outline: 2px solid var(--cp-accent);
+    outline-offset: 2px;
+}
+
+.team-page .wsp-tab-count {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: center;
+    color: var(--cp-accent-strong);
+    background: var(--cp-accent-soft);
+}
+
+.team-page .wsp-tabs button.active .wsp-tab-count {
+    color: #047857;
+    background: #ecfdf5;
+}
+
+.team-page .wsp-tab-count-warn,
+.team-page .wsp-tabs button.active .wsp-tab-count-warn {
+    color: var(--cp-warn);
+    background: var(--cp-warn-soft);
+}
+
+.team-page .wsp > .tm-card {
+    margin: 0;
+}
+
+@media (max-width: 600px) {
+    .team-page .wsp-tabs {
+        align-self: stretch;
+    }
+
+    .team-page .wsp-tabs button {
+        flex: 1;
+        justify-content: center;
+        padding: 0 12px;
+    }
+}

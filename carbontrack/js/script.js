@@ -332,8 +332,6 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ==========================================
        6. Form Validations, Google Sign-in & Toast Alerts
        ========================================== */
-    const loginForm = document.getElementById('login-form');
-    const googleLoginBtn = document.getElementById('btn-google-login');
     const toastContainer = document.getElementById('toast-container');
     
     // Modal controls
@@ -387,32 +385,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 4000);
     }
 
-    if (loginForm) {
-        loginForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const email = document.getElementById('login-email').value;
-            const password = document.getElementById('login-password').value;
-
-            if (email && password) {
-                if (password.length < 6) {
-                    showToast('Password must be at least 6 characters long.', 'error');
-                    return;
-                }
-                
-                // Simulate Login
-                showModal('Access Granted', `Hello! You have successfully signed in as ${email}. Your profile tracking settings have been loaded.`);
-                loginForm.reset();
-            }
-        });
-    }
-
-    if (googleLoginBtn) {
-        googleLoginBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            // Simulate Google OAuth
-            showModal('Google Login Connected', 'Successfully authenticated via Google services. Welcome to CarbonTrack!');
-        });
-    }
+    // Login, sign-up, forgot-password and the (disabled) Google button are
+    // handled ONLY by auth.js using real Supabase Auth. The old simulated
+    // "Access Granted" login was removed so it can never pretend to sign in.
 
     /* ==========================================
        7. Theme (Enforce Light Theme)

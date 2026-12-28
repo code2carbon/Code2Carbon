@@ -1,0 +1,120 @@
+/* Signed-in account menu shown in every navbar (home, calculator, workspace pages). */
+
+.c2c-acct {
+    position: relative;
+}
+
+.c2c-acct-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 14px 4px 4px;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #065f46;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.c2c-acct-btn:hover {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.45);
+}
+
+.c2c-acct-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    font-size: 0.85rem;
+    color: #fff;
+    background: linear-gradient(135deg, #065f46 0%, #047857 100%);
+    border-radius: 50%;
+}
+
+.c2c-acct-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 1200;
+    display: grid;
+    width: 270px;
+    padding: 6px;
+    background: #fff;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    border-radius: 14px;
+    box-shadow: 0 4px 8px rgba(15, 23, 42, 0.06), 0 20px 48px rgba(15, 23, 42, 0.14);
+}
+
+.c2c-acct-head {
+    display: grid;
+    gap: 2px;
+    padding: 10px 12px 12px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.c2c-acct-head strong {
+    font-size: 0.92rem;
+    color: #0f1f1a;
+}
+
+.c2c-acct-head span {
+    font-size: 0.8rem;
+    color: #64748b;
+    overflow-wrap: anywhere;
+}
+
+.c2c-acct-head .c2c-acct-org {
+    margin-top: 6px;
+    font-weight: 600;
+    color: #047857;
+}
+
+.c2c-acct-menu a,
+.c2c-acct-menu button {
+    display: block;
+    width: 100%;
+    padding: 9px 12px;
+    font: inherit;
+    font-size: 0.86rem;
+    text-align: left;
+    color: #334155;
+    background: none;
+    border: 0;
+    border-radius: 9px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.c2c-acct-menu a:hover,
+.c2c-acct-menu button:hover {
+    color: #0f1f1a;
+    background: rgba(16, 185, 129, 0.1);
+}
+
+.c2c-acct-menu .c2c-acct-out {
+    color: #dc2626;
+}
+
+.c2c-acct-menu .c2c-acct-out:hover {
+    color: #dc2626;
+    background: rgba(239, 68, 68, 0.08);
+}
+
+button.nav-btn-login-mobile {
+    font: inherit;
+    border: 0;
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+    .c2c-acct {
+        display: none;
+    }
+}

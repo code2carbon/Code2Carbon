@@ -1,0 +1,8 @@
+/* Planner as its own page: leave room for the fixed navbar and fill the viewport. */
+.planner-page {
+    min-height: 100vh;
+}
+
+.planner-page .planner-section {
+    padding-top: 120px;
+}
