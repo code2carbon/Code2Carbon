@@ -13,9 +13,10 @@
 (function () {
     'use strict';
 
-    // Load Supabase credentials from centralized config (js/config.js)
-    const SUPABASE_URL = window.CARBONTRACK_CONFIG?.SUPABASE_URL || "";
-    const SUPABASE_ANON_KEY = window.CARBONTRACK_CONFIG?.SUPABASE_ANON_KEY || "";
+    // Supabase project URL + publishable key come from the shared
+    // supabase-client.js (window.ctSupabaseConfig). If it is missing (e.g.
+    // test_runner.html), AI insights are skipped and the built-in engine is used.
+    const SUPABASE_CONFIG = window.ctSupabaseConfig || null;
 
     // Helper to format tree species display names
     function formatSpeciesName(slug) {
@@ -372,7 +373,16 @@
     // 2. GENUINE AI INSIGHTS INTEGRATION (WITH TRANSPARENT FALLBACK)
     // =========================================================================
     async function fetchAIInsights(model) {
-        const edgeFunctionUrl = `${SUPABASE_URL}/functions/v1/generate-insights`;
+        if (!SUPABASE_CONFIG || !SUPABASE_CONFIG.url || !SUPABASE_CONFIG.publishableKey) {
+            console.info('AI insights skipped: shared Supabase config (supabase-client.js) not loaded. Using built-in insights.');
+            return {
+                isAIGenerated: false,
+                source: 'CarbonTrack Deterministic Environmental Analytics Engine (Supabase Edge Function not configured)',
+                insights: generateDeterministicInsights(model)
+            };
+        }
+
+        const edgeFunctionUrl = `${SUPABASE_CONFIG.url}/functions/v1/generate-insights`;
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 6500);
 
@@ -381,13 +391,20 @@
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+                    'apikey': SUPABASE_CONFIG.publishableKey,
+                    'Authorization': `Bearer ${SUPABASE_CONFIG.publishableKey}`
                 },
                 body: JSON.stringify({ assessment: model }),
                 signal: controller.signal
             });
 
             clearTimeout(timeoutId);
+
+            if (response.status === 404) {
+                console.info('AI insights are not set up yet in this Supabase project (generate-insights function not found). Using built-in insights.');
+            } else if (!response.ok) {
+                console.warn(`AI insights service returned HTTP ${response.status}. Using built-in insights.`);
+            }
 
             if (response.ok) {
                 const data = await response.json();
@@ -2209,7 +2226,13 @@
         tempContainer.style.background = '#ffffff';
         tempContainer.style.zIndex = '999999';
         tempContainer.style.opacity = '1';
-        tempContainer.innerHTML = reportHtml;
+
+        // html2pdf copies the element it is given. If that copy is position:fixed it
+        // takes up no space, so html2pdf captures an empty page. So we give html2pdf
+        // this normal inner element, and keep the fixed overlay only as its wrapper.
+        const reportRoot = document.createElement('div');
+        reportRoot.innerHTML = reportHtml;
+        tempContainer.appendChild(reportRoot);
 
         document.body.appendChild(tempContainer);
 
@@ -2220,12 +2243,25 @@
             margin: [0, 0, 0, 0],
             filename: `${cleanName}_Carbon_Footprint_Assessment_Report.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true, logging: false, windowWidth: 794 },
+            // scrollX/scrollY 0: capture from the top even if the user has scrolled down
+            html2canvas: { scale: 2, useCORS: true, logging: false, windowWidth: 794, scrollX: 0, scrollY: 0 },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
         };
 
         if (typeof window.html2pdf !== 'undefined') {
-            window.html2pdf().set(opt).from(tempContainer).save().then(() => {
+            // Take one picture per report page instead of one giant picture of the
+            // whole report. A browser canvas has a maximum height (about 32,000 px
+            // in Chrome); the full report is far taller, so the single picture came
+            // out blank (white pages, no error). Each A4 page fits easily.
+            const pages = Array.from(reportRoot.querySelectorAll('.report-page'));
+            let worker = window.html2pdf().set(opt).from(pages[0] || reportRoot).toPdf();
+            pages.slice(1).forEach(page => {
+                worker = worker
+                    .get('pdf').then(pdf => { pdf.addPage(); })
+                    .from(page).toContainer().toCanvas().toPdf();
+            });
+
+            worker.save().then(() => {
                 if (document.body.contains(tempContainer)) {
                     document.body.removeChild(tempContainer);
                 }

@@ -4,15 +4,8 @@
 
 document.addEventListener('DOMContentLoaded', () => {
 
-    // Load Supabase credentials from centralized config (js/config.js)
-    const SUPABASE_URL = window.CARBONTRACK_CONFIG?.SUPABASE_URL || "";
-    const SUPABASE_ANON_KEY = window.CARBONTRACK_CONFIG?.SUPABASE_ANON_KEY || "";
-
-    // Initialize Supabase Client
-    let supabase = null;
-    if (typeof window.supabase !== 'undefined' && SUPABASE_URL && SUPABASE_ANON_KEY) {
-        supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    }
+    // Shared Supabase client, created once in supabase-client.js
+    const supabase = window.ctSupabase || null;
  
     // Default Coefficients configuration
     const VEHICLE_FUEL_FACTORS = {
@@ -1243,7 +1236,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         if (!supabase) {
-            showToastMsg('Supabase is not configured! Check SUPABASE_URL and SUPABASE_ANON_KEY at the top of calculator.js.', 'error');
+            showToastMsg('Online saving is unavailable right now (could not connect to Supabase). Your results and report still work.', 'info');
             console.log('Submission Payload:', payload);
             return;
         }
@@ -1261,8 +1254,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
             showToastMsg('Data submitted successfully!', 'success');
         } catch (error) {
-            console.error('Error submitting data to Supabase:', error);
-            showToastMsg('Failed to submit data. Check console log for details.', 'error');
+            // PGRST205 / 42P01 = the table does not exist in this Supabase project yet.
+            const missingTable = error && (error.code === 'PGRST205' || error.code === '42P01');
+            if (missingTable) {
+                console.warn('Supabase table "emissions_submissions" does not exist in this project yet. Payload:', payload);
+                showToastMsg('Online saving is not set up yet, so this submission was not saved. Your results and report still work.', 'info');
+            } else {
+                console.error('Error submitting data to Supabase:', error);
+                showToastMsg('Could not save your submission online. Your results and report still work.', 'error');
+            }
         }
     }
 
@@ -1391,11 +1391,15 @@ document.addEventListener('DOMContentLoaded', () => {
         showToastMsg('Waste recycling offsets calculated.', 'success');
     });
 
-    document.getElementById('btn-recalculate-all').addEventListener('click', (e) => {
-        e.preventDefault();
-        calculateAll();
-        showToastMsg('Complete carbon model re-calculated successfully.', 'success');
-    });
+    // This button is not in calculator.html, so only attach the listener if it exists.
+    const btnRecalculateAll = document.getElementById('btn-recalculate-all');
+    if (btnRecalculateAll) {
+        btnRecalculateAll.addEventListener('click', (e) => {
+            e.preventDefault();
+            calculateAll();
+            showToastMsg('Complete carbon model re-calculated successfully.', 'success');
+        });
+    }
 
     const btnCalculateFinal = document.getElementById('btn-calculate-final');
     if (btnCalculateFinal) {
