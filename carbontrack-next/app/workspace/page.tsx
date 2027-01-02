@@ -3,8 +3,8 @@
 /*
  * Signed-in landing page for every member of an organization, whatever their role (mirrors the
  * Flutter main shell: WorkspaceContextBar + WorkspaceSwitcherSheet + institution_profile_card).
- * Shows the active institution and reporting period, key numbers, where to go next and recent
- * activity. The full profile lives on /profile and module access on /access.
+ * Shows the active institution and reporting period, key numbers, where to go next and the saved
+ * records of the period. The full profile lives on /profile and module access on /access.
  */
 
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -18,8 +18,6 @@ import {
   canViewTeam,
   createPeriod,
   dismissLostAccess,
-  getSession,
-  orgActivity,
   orgInvitations,
   orgMembers,
   PERIOD_MAX_DATE,
@@ -27,12 +25,12 @@ import {
   permissionsFor,
   switchOrganization,
   switchPeriod,
-  useDb,
   type Period,
 } from '@/lib/workspace';
-import { AppNavbar, Gate, Hero, I, Icon, Modal, fmtDate, timeAgo, useToast } from '@/components/workspace-ui';
+import { AppNavbar, Hero, I, Icon, Modal, fmtDate, useGuard, useToast } from '@/components/workspace-ui';
 import '../team/team-ui.css';
 import TeamPanel, { type TeamTab } from '@/components/TeamPanel';
+import WorkspaceRecords from '@/components/WorkspaceRecords';
 import '../workspace-ui.css';
 import './workspace-page.css';
 
@@ -73,36 +71,15 @@ const Welcome = ({ notify, orgName }: { notify: (m: string) => void; orgName: st
 };
 
 export default function WorkspacePage() {
-  const db = useDb();
-  const router = useRouter();
-  const session = getSession(db);
+  const { db, session, blocked } = useGuard();
   const { notify, toastView } = useToast();
   const [dialog, setDialog] = useState<'periods' | null>(null);
   const [tab, setTab] = useState<Tab>('overview');
   const [teamTab, setTeamTab] = useState<TeamTab>('members');
   const [inviteNonce, setInviteNonce] = useState(0);
   const requestInvite = useCallback(() => setInviteNonce((n) => n + 1), []);
-  const noOrg = !!session && !session.active;
 
-  useEffect(() => {
-    if (noOrg) router.replace('/onboarding');
-  }, [noOrg, router]);
-
-  if (!db || noOrg) return <><AppNavbar current="workspace" /><div className="team-page" /></>;
-  if (!session?.active)
-    return (
-      <>
-        <AppNavbar current="workspace" />
-        <div className="team-page">
-          <Gate
-            icon={I.lock}
-            title="Sign in to your workspace"
-            message="Your organization's workspace is available after you sign in."
-            action={<Link className="tm-btn tm-btn-primary" href="/login?next=/workspace">Sign in</Link>}
-          />
-        </div>
-      </>
-    );
+  if (blocked || !db || !session?.active) return <><AppNavbar current="workspace" /><div className="team-page">{blocked}</div></>;
 
   const { user, memberships, active, lostAccess } = session;
   const { org, membership, period, periods } = active;
@@ -114,7 +91,6 @@ export default function WorkspacePage() {
   const canWrite = MODULES.some((m) => perms[m.key].canCreate || perms[m.key].canUpdate);
   const members = orgMembers(db, org.id).filter((m) => m.active);
   const pending = orgInvitations(db, org.id).filter((i) => i.status === 'pending').length;
-  const activity = orgActivity(db, org.id);
   const typeLabel = ORG_TYPES.find((t) => t.value === org.type)?.label ?? 'Organization';
   const place = [org.city, org.state, org.country].filter(Boolean).join(', ');
   const initials = org.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
@@ -328,34 +304,8 @@ export default function WorkspacePage() {
                 ))}
               </div>
 
-              {/* 4. Activity */}
-              <div className="tm-card wsp-card">
-                <div className="tm-card-head">
-                  <span className="tm-head-icon tm-head-icon-teal"><Icon d={I.activity} size={24} /></span>
-                  <div className="tm-head-titles">
-                    <h3>Recent Activity</h3>
-                    <p>What has happened in {org.name}.</p>
-                  </div>
-                </div>
-                {activity.length ? (
-                  <ul className="ws-feed">
-                    {activity.map((a) => (
-                      <li key={a.id}>
-                        <span>{a.message}</span>
-                        <time dateTime={a.at}>{timeAgo(a.at)}</time>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="wsp-empty">
-                    <span className="wsp-empty-icon"><Icon d={I.activity} size={20} /></span>
-                    <span>
-                      <strong>No activity yet</strong>
-                      Changes made in this workspace will appear here.
-                    </span>
-                  </div>
-                )}
-              </div>
+              {/* 4. Saved records of the selected period */}
+              <WorkspaceRecords orgId={org.id} period={period} perms={perms} canWrite={canWrite} />
               </>
               )}
             </div>

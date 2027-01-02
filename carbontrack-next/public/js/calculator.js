@@ -360,8 +360,8 @@ function initCode2CarbonCalculator() {
             <td><select class="fuel-type">${optionsHtml(VEHICLE_FUELS, 'petrol')}</select></td>
             <td><select class="vehicle-ownership">${optionsHtml(VEHICLE_OWNERSHIP, 'institute-owned')}</select></td>
             ${monthCellHtml()}
-            <td><input type="number" class="vehicle-count" value="1" min="1" step="1" placeholder="e.g. 2"></td>
-            <td><input type="number" class="vehicle-distance" value="25" min="0" step="any" placeholder="e.g. 25"></td>
+            <td><input type="number" class="vehicle-count" min="1" step="1" placeholder="e.g. 2"></td>
+            <td><input type="number" class="vehicle-distance" min="0" step="any" placeholder="e.g. 25"></td>
             <td><input type="number" class="vehicle-days" value="20" min="0" max="31" step="1" placeholder="0 to 31 days"></td>
             <td><input type="number" class="vehicle-factor readonly-input" value="${VEHICLE_FUEL_FACTORS.petrol.toFixed(3)}" readonly></td>
             <td class="vehicle-day">0.00</td>
@@ -447,8 +447,8 @@ function initCode2CarbonCalculator() {
         tr.innerHTML = `
             <td><select class="energy-type">${optionsHtml(ENERGY_SOURCES, 'purchased-grid')}</select></td>
             ${monthCellHtml()}
-            <td><input type="text" class="energy-source" value="Main Campus Substation" placeholder="e.g. Main Campus Substation" maxlength="120" required></td>
-            <td><input type="number" class="energy-consumption" value="12500" min="0" step="any" placeholder="e.g. 12500"></td>
+            <td><input type="text" class="energy-source" placeholder="e.g. Main Campus Substation" maxlength="120" required></td>
+            <td><input type="number" class="energy-consumption" min="0" step="any" placeholder="e.g. 12500"></td>
             <td><input type="number" class="energy-factor readonly-input" value="${ENERGY_COEFFICIENTS['purchased-grid'].factor.toFixed(3)}" readonly></td>
             <td class="energy-monthly">0.00</td>
             <td class="energy-monthly-tons">0.000</td>
@@ -491,10 +491,10 @@ function initCode2CarbonCalculator() {
         const tr = document.createElement('tr');
 
         tr.innerHTML = `
-            <td><input type="text" class="generator-location" value="Central Campus Substation DG" placeholder="e.g. Central Campus Substation DG" maxlength="120" required></td>
+            <td><input type="text" class="generator-location" placeholder="e.g. Central Campus Substation DG" maxlength="120" required></td>
             <td><select class="generator-fuel">${optionsHtml(GENERATOR_FUELS, 'diesel')}</select></td>
             ${monthCellHtml()}
-            <td><input type="number" class="generator-liters" value="450" min="0" step="any" placeholder="e.g. 450"></td>
+            <td><input type="number" class="generator-liters" min="0" step="any" placeholder="e.g. 450"></td>
             <td><input type="number" class="generator-factor readonly-input" value="${GENERATOR_FUEL_FACTORS.diesel.toFixed(3)}" readonly></td>
             <td class="generator-monthly">0.00</td>
             <td class="generator-monthly-tons">0.000</td>
@@ -550,7 +550,7 @@ function initCode2CarbonCalculator() {
                 </div>
             </td>
             ${monthCellHtml()}
-            <td><input type="number" class="lpg-cylinders" value="15" min="0" step="any" placeholder="e.g. 15"></td>
+            <td><input type="number" class="lpg-cylinders" min="0" step="any" placeholder="e.g. 15"></td>
             <td><input type="number" class="lpg-weight" value="19" min="0.1" step="any" placeholder="e.g. 19"></td>
             <td><input type="number" class="lpg-factor readonly-input" value="${LPG_COEFFICIENTS.toFixed(3)}" readonly></td>
             <td class="lpg-monthly">0.00</td>
@@ -601,9 +601,9 @@ function initCode2CarbonCalculator() {
         const tr = document.createElement('tr');
 
         tr.innerHTML = `
-            <td><input type="text" class="paper-purpose" value="Administrative &amp; Registrar Office" placeholder="e.g. Examination Cell or Registrar Office" maxlength="120" required></td>
+            <td><input type="text" class="paper-purpose" placeholder="e.g. Examination Cell or Registrar Office" maxlength="120" required></td>
             ${monthCellHtml()}
-            <td><input type="number" class="paper-reams" value="40" min="0" step="any" placeholder="e.g. 40"></td>
+            <td><input type="number" class="paper-reams" min="0" step="any" placeholder="e.g. 40"></td>
             <td><input type="number" class="paper-ream-weight" value="2.5" min="0.1" step="any" placeholder="e.g. 2.5"></td>
             <td><input type="number" class="paper-factor readonly-input" value="${PAPER_COEFFICIENTS.toFixed(3)}" readonly></td>
             ${notesCellHtml('', 'Stationery requisition or printing batch note')}
@@ -658,10 +658,10 @@ function initCode2CarbonCalculator() {
         const tr = document.createElement('tr');
 
         tr.innerHTML = `
-            <td><input type="text" class="solar-name" value="Engineering Block Rooftop PV" placeholder="e.g. Engineering Block Rooftop PV" maxlength="120" required></td>
+            <td><input type="text" class="solar-name" placeholder="e.g. Engineering Block Rooftop PV" maxlength="120" required></td>
             ${monthCellHtml()}
-            <td><input type="number" class="solar-capacity" value="50" min="0" step="any" placeholder="e.g. 50"></td>
-            <td><input type="number" class="solar-generation" value="6200" min="0" step="any" placeholder="e.g. 6200"></td>
+            <td><input type="number" class="solar-capacity" min="0" step="any" placeholder="e.g. 50"></td>
+            <td><input type="number" class="solar-generation" min="0" step="any" placeholder="e.g. 6200"></td>
             <td><input type="number" class="solar-factor readonly-input" value="${SOLAR_OFFSET_FACTOR.toFixed(3)}" readonly></td>
             <td class="solar-result">0.00</td>
             ${notesCellHtml('', 'Net-metering meter ID or inverter log')}
@@ -721,7 +721,7 @@ function initCode2CarbonCalculator() {
                     <input type="text" class="tree-custom-name" placeholder="Custom Species Name, e.g. Silver Oak" maxlength="120" style="display: none; margin-top: 4px;">
                 </div>
             </td>
-            <td><input type="number" class="tree-count" value="50" min="0" step="1" placeholder="e.g. 50"></td>
+            <td><input type="number" class="tree-count" min="0" step="1" placeholder="e.g. 50"></td>
             <td><input type="number" class="tree-factor readonly-input" value="${TREE_ABSORPTION.neem.toFixed(1)}" min="0.1" step="any" readonly></td>
             <td class="tree-absorption-result">0.00</td>
             ${notesCellHtml('', 'Campus garden block or plantation drive note')}
@@ -798,7 +798,7 @@ function initCode2CarbonCalculator() {
         tr.innerHTML = `
             <td><select class="waste-material">${optionsHtml(WASTE_OPTIONS, 'organic')}</select></td>
             ${monthCellHtml()}
-            <td><input type="number" class="waste-qty" value="400" min="0" step="any" placeholder="e.g. 400"></td>
+            <td><input type="number" class="waste-qty" min="0" step="any" placeholder="e.g. 400"></td>
             <td><input type="number" class="waste-factor readonly-input" value="${WASTE_COEFFICIENTS.organic.toFixed(2)}" readonly></td>
             <td class="waste-result">0.00</td>
             ${notesCellHtml('', 'Recycler vendor, compost pit, or manifest ID')}
@@ -1292,9 +1292,18 @@ function initCode2CarbonCalculator() {
         return msg || 'Unable to complete activity operation. Please try again.';
     }
 
+    function columnTitle(input) {
+        const cell = input.closest('td');
+        return cell.closest('table')?.tHead?.rows[0]?.cells[cell.cellIndex]?.textContent.trim() || 'Amount';
+    }
+
     function rowProblem(L, tr) {
         for (const [sel, label] of (L.required || [])) {
             if (!tr.querySelector(sel).value.trim()) return `${label} is required`;
+        }
+        for (const [sel, , kind] of L.fields) {
+            const input = tr.querySelector(sel);
+            if ((kind === 'num' || kind === 'int') && !input.value.trim()) return `${columnTitle(input)} is required`;
         }
         return L.check ? L.check(tr) : null;
     }
@@ -1474,7 +1483,7 @@ function initCode2CarbonCalculator() {
         L.container.addEventListener('input', onEdit);
         L.container.addEventListener('change', onEdit);
 
-        // "Add" saves the new row right away (runs after the button's own handler created it)
+        // A new row starts empty and is saved by onEdit once it is filled in (runs after the button's own handler created it)
         if (L.addBtn) {
             L.addBtn.addEventListener('click', () => {
                 const tr = L.container.lastElementChild;
@@ -1486,7 +1495,8 @@ function initCode2CarbonCalculator() {
                     return;
                 }
                 applyPermissions();
-                saveRow(L, tr);
+                markRow(tr, rowProblem(L, tr));
+                [...tr.querySelectorAll('input:not([readonly])')].find(el => el.required || el.type === 'number')?.focus();
             });
         }
     });

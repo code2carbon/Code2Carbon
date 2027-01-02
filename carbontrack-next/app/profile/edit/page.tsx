@@ -6,11 +6,11 @@
  * Owners and Admins only, matching updateActiveInstitution in the Flutter workspace_provider.dart.
  */
 
-import { useEffect, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ORG_TYPES, ROLE_INFO, canManageOrg, getSession, updateOrganization, useDb } from '@/lib/workspace';
-import { AppNavbar, Gate, I, Icon } from '@/components/workspace-ui';
+import { ORG_TYPES, ROLE_INFO, canManageOrg, updateOrganization } from '@/lib/workspace';
+import { AppNavbar, Gate, I, Icon, useGuard } from '@/components/workspace-ui';
 import InstitutionForm from '@/components/InstitutionForm';
 import '../../team/team-ui.css';
 import '../../workspace-ui.css';
@@ -32,27 +32,10 @@ const Shell = ({ children }: { children?: ReactNode }) => (
 );
 
 export default function EditProfilePage() {
-  const db = useDb();
+  const { session, blocked } = useGuard();
   const router = useRouter();
-  const session = getSession(db);
-  const noOrg = !!session && !session.active;
 
-  useEffect(() => {
-    if (noOrg) router.replace('/onboarding');
-  }, [noOrg, router]);
-
-  if (!db || noOrg) return <Shell />;
-  if (!session?.active)
-    return (
-      <Shell>
-        <Gate
-          icon={I.lock}
-          title="Sign in to edit your profile"
-          message="Institution details can be edited after you sign in."
-          action={<Link className="tm-btn tm-btn-primary" href="/login?next=/profile/edit">Sign in</Link>}
-        />
-      </Shell>
-    );
+  if (blocked || !session?.active) return <Shell>{blocked}</Shell>;
   if (!canManageOrg(session))
     return (
       <Shell>

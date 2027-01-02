@@ -9,8 +9,8 @@
 import { Suspense, useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ORG_TYPES, ROLE_INFO, canManageOrg, getSession, orgMembers, signOut, switchOrganization, useDb, type Role } from '@/lib/workspace';
-import { AppNavbar, Gate, I, Icon, useToast } from '@/components/workspace-ui';
+import { ORG_TYPES, ROLE_INFO, canManageOrg, orgMembers, switchOrganization, type Role } from '@/lib/workspace';
+import { AppNavbar, I, Icon, useGuard, useLogout, useToast } from '@/components/workspace-ui';
 import { show } from '@/components/InstitutionProfile';
 import '../team/team-ui.css';
 import '../workspace-ui.css';
@@ -66,28 +66,11 @@ const Shell = ({ children }: { children?: ReactNode }) => (
 );
 
 export default function ProfilePage() {
-  const db = useDb();
-  const router = useRouter();
-  const session = getSession(db);
+  const { db, session, blocked } = useGuard();
+  const logout = useLogout();
   const { notify, toastView } = useToast();
-  const noOrg = !!session && !session.active;
 
-  useEffect(() => {
-    if (noOrg) router.replace('/onboarding');
-  }, [noOrg, router]);
-
-  if (!db || noOrg) return <Shell />;
-  if (!session?.active)
-    return (
-      <Shell>
-        <Gate
-          icon={I.lock}
-          title="Sign in to see your profile"
-          message="Your profile and your institution's details are available after you sign in."
-          action={<Link className="tm-btn tm-btn-primary" href="/login?next=/profile">Sign in</Link>}
-        />
-      </Shell>
-    );
+  if (blocked || !db || !session?.active) return <Shell>{blocked}</Shell>;
 
   const { user, memberships, active } = session;
   const { org, membership, period } = active;
@@ -100,10 +83,6 @@ export default function ProfilePage() {
   const population =
     org.totalPopulation ?? (org.studentCount || org.facultyCount ? (org.studentCount ?? 0) + (org.facultyCount ?? 0) : null);
 
-  const logout = async () => {
-    await signOut();
-    router.push('/');
-  };
 
   return (
     <Shell>
@@ -170,7 +149,7 @@ export default function ProfilePage() {
 
             {/* Two rows of equal-height cards: Details | Account, then Location | Institutions. */}
             <div className="pf-grid">
-                <div className="tm-card pf-card pf-area-details">
+                <div className="tm-card pf-card pf-area-details" id="campus" style={{ scrollMarginTop: 100 }}>
                   <div className="pf-card-head">
                     <span className="pf-head-icon"><Icon d={P.bank} size={26} /></span>
                     <div>

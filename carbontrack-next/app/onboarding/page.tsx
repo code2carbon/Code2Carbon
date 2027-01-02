@@ -1,62 +1,43 @@
 'use client';
 
 /*
- * Post sign-in onboarding. A signed-in user with no institute either:
- *   - creates an institution (becomes its Owner), using the same three sections as the Flutter app:
- *     Institution Details, Initial Reporting Period, Campus Scale & Population (plus web-only report extras), or
- *   - joins with an invite: one click on an invitation sent to their email, or by pasting an invitation token.
- * Static for now: validated like the Flutter app, but stored in this browser only (lib/workspace.ts).
+ * Institution Workspace Setup (institution_onboarding_screen.dart). A signed-in user with no institution
+ * either creates one (and becomes its Owner) or joins one with an invitation token. Members open the same
+ * page from the profile menu to join or create another institution.
  */
 
-import { useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ROLE_INFO,
   acceptInvitation,
   createOrganization,
-  getSession,
   homePathNow,
   pendingInvitesFor,
-  useDb,
+  refresh,
   validateInviteToken,
 } from '@/lib/workspace';
-import { AppNavbar, Gate, Hero, I, Icon, RoleBadge, fmtDate } from '@/components/workspace-ui';
+import { AppNavbar, Hero, I, Icon, RoleBadge, fmtDate, useGuard } from '@/components/workspace-ui';
 import InstitutionForm from '@/components/InstitutionForm';
 import '../team/team-ui.css';
 import '../workspace-ui.css';
 
 export default function OnboardingPage() {
-  const db = useDb();
-  const session = getSession(db);
-
-  if (!db) return <Shell />;
-  if (!session)
-    return (
-      <Shell>
-        <Gate
-          icon={I.lock}
-          title="Sign in to continue"
-          message="Create an account or sign in to register your institute or accept an invitation."
-          action={
-            <div className="tm-modal-foot">
-              <Link className="tm-btn tm-btn-outline" href="/login?next=/onboarding">Sign in</Link>
-              <Link className="tm-btn tm-btn-primary" href="/signup">Create account</Link>
-            </div>
-          }
-        />
-      </Shell>
-    );
+  const { db, session, blocked } = useGuard({ needOrg: false });
+  if (blocked || !db || !session) return <Shell>{blocked}</Shell>;
 
   return (
     <Shell>
-      <Onboarding
-        key={session.user.id}
-        email={session.user.email}
-        invites={pendingInvitesFor(db, session.user.email)}
-        hasOrg={!!session.active}
-        lostAccess={session.active ? null : session.lostAccess}
-      />
+      <Suspense fallback={null}>
+        <Onboarding
+          key={session.user.id}
+          email={session.user.email}
+          invites={pendingInvitesFor(db, session.user.email)}
+          hasOrg={!!session.active}
+          lostAccess={session.active ? null : session.lostAccess}
+        />
+      </Suspense>
     </Shell>
   );
 }
@@ -80,12 +61,32 @@ function Onboarding({
   lostAccess: string | null;
 }) {
   const router = useRouter();
-  const [path, setPath] = useState<'create' | 'join'>(invites.length ? 'join' : 'create');
+  const params = useSearchParams();
+  const [path, setPath] = useState<'create' | 'join'>(params.get('tab') === 'join' || invites.length ? 'join' : 'create');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const accept = async (ref: { id: string } | { token: string }) => {
-    const tokenErr = 'token' in ref ? validateInviteToken(ref.token) : null;
+  const choose = (p: 'create' | 'join') => {
+    setPath(p);
+    setError(null);
+    setNotice(null);
+  };
+
+  // An Owner or Admin may have re-activated this account in the meantime.
+  const recheck = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    await refresh();
+    if (!hasOrg && homePathNow() === '/workspace') return router.push('/workspace');
+    setNotice(hasOrg ? 'Your memberships are up to date.' : `No active membership found for ${email}.`);
+    setBusy(false);
+  };
+
+  const accept = async (token: string) => {
+    setNotice(null);
+    const tokenErr = validateInviteToken(token);
     if (tokenErr) {
       setError(tokenErr === 'Invitation token is required' ? 'Enter the invitation token from your institution owner or admin.' : tokenErr);
       return;
@@ -93,7 +94,7 @@ function Onboarding({
     setBusy(true);
     setError(null);
     try {
-      await acceptInvitation(ref);
+      await acceptInvitation(token);
       router.push('/workspace?joined=1');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not accept the invitation.');
@@ -103,8 +104,11 @@ function Onboarding({
 
   return (
     <>
-      <Hero label="Institute Setup" title={hasOrg ? 'Invitations & Institutes' : 'Set Up Your Institute'}>
-        Signed in as <strong>{email}</strong>. Register your institute, or accept an invitation sent to your email.
+      <Hero label={hasOrg ? 'New Institution Workspace' : 'Welcome'} title="Institution Workspace Setup">
+        Signed in as <strong>{email}</strong>
+        <br />
+        Each institution has an isolated carbon ledger, staff roles, and reporting periods. Create a campus workspace or
+        join an existing one.
       </Hero>
 
       <section className="tm-content">
@@ -117,20 +121,20 @@ function Onboarding({
             )}
             {hasOrg && (
               <div className="tm-info">
-                <Icon d={I.info} /> You already belong to an institute. <Link href={homePathNow()}>Continue to your work</Link>
+                <Icon d={I.info} /> You already belong to an institution. <Link href="/workspace">Back to your workspace</Link>
               </div>
             )}
 
             <div className="ws-paths" role="tablist" aria-label="How do you want to start?">
-              <button role="tab" aria-selected={path === 'create'} className={`ws-path${path === 'create' ? ' active' : ''}`} onClick={() => setPath('create')}>
+              <button role="tab" aria-selected={path === 'create'} className={`ws-path${path === 'create' ? ' active' : ''}`} onClick={() => choose('create')}>
                 <span className="ws-path-icon"><Icon d={I.building} size={20} /></span>
                 <strong>Create Institution</strong>
-                <span>Fill in the institution details once. You become its Owner and can invite staff.</span>
+                <span>Register your campus. You become its Owner.</span>
               </button>
-              <button role="tab" aria-selected={path === 'join'} className={`ws-path${path === 'join' ? ' active' : ''}`} onClick={() => setPath('join')}>
+              <button role="tab" aria-selected={path === 'join'} className={`ws-path${path === 'join' ? ' active' : ''}`} onClick={() => choose('join')}>
                 <span className="ws-path-icon"><Icon d={I.mail} size={20} /></span>
                 <strong>Join with Invite {invites.length > 0 && <span className="tm-tab-count">{invites.length}</span>}</strong>
-                <span>Your institute already uses Code2Carbon? Accept the invitation sent to you and start working.</span>
+                <span>Use the token from your institution Owner or Admin.</span>
               </button>
             </div>
 
@@ -140,8 +144,14 @@ function Onboarding({
               </div>
             )}
 
+            {notice && (
+              <div className="tm-info" role="status">
+                <Icon d={I.info} /> {notice}
+              </div>
+            )}
+
             {path === 'join' ? (
-              <JoinCard email={email} invites={invites} busy={busy} onAccept={accept} />
+              <JoinCard email={email} invites={invites} busy={busy} onAccept={accept} onRecheck={recheck} />
             ) : (
               <CreateCard email={email} onCreated={() => router.push('/workspace?created=1')} />
             )}
@@ -152,18 +162,20 @@ function Onboarding({
   );
 }
 
-/* ---------- Invitations (sent by email; accept in one click) ---------- */
+/* ---------- Join with an invitation token ---------- */
 
 function JoinCard({
   email,
   invites,
   busy,
   onAccept,
+  onRecheck,
 }: {
   email: string;
   invites: ReturnType<typeof pendingInvitesFor>;
   busy: boolean;
-  onAccept: (ref: { id: string } | { token: string }) => void;
+  onAccept: (token: string) => void;
+  onRecheck: () => void;
 }) {
   const [token, setToken] = useState('');
   return (
@@ -171,43 +183,40 @@ function JoinCard({
       <div className="tm-card-head">
         <span className="tm-head-icon"><Icon d={I.mail} size={24} /></span>
         <div className="tm-head-titles">
-          <h3>Your Invitations</h3>
-          <p>Invitations sent to {email}.</p>
+          <h3>Join Existing Institution</h3>
+          <p>Ask your institution Owner or Admin to send an invitation to {email}.</p>
         </div>
       </div>
 
-      {invites.length ? (
-        invites.map((inv) => (
-          <div key={inv.id} className="ws-invite">
-            <div className="ws-invite-main">
-              <strong>{inv.orgName}</strong>
-              <span>
-                <RoleBadge role={inv.role} /> {ROLE_INFO[inv.role].desc}
-              </span>
-              <span>Expires {fmtDate(inv.expiresAt)} · paste the token you received below to accept</span>
-            </div>
+      {invites.length > 0 && <p className="tm-note">Pending invitations for your account</p>}
+      {invites.map((inv) => (
+        <div key={inv.id} className="ws-invite">
+          <div className="ws-invite-main">
+            <strong>{inv.orgName}</strong>
+            <span>
+              <RoleBadge role={inv.role} /> {ROLE_INFO[inv.role].desc}
+            </span>
+            <span>Expires {fmtDate(inv.expiresAt)} · paste the token you received below to accept</span>
           </div>
-        ))
-      ) : (
-        <p className="tm-note">
-          No invitations for {email} yet. Ask your institute&apos;s account owner to send an invitation to this email
-          address. It will appear here as soon as it is sent.
-        </p>
-      )}
+        </div>
+      ))}
 
       <form
         className="ws-form"
         onSubmit={(e) => {
           e.preventDefault();
-          onAccept({ token });
+          onAccept(token);
         }}
       >
         <label className="tm-field">
           <span>Invitation Token</span>
-          <input value={token} onChange={(e) => setToken(e.target.value)} placeholder="Paste secure invitation token" autoComplete="off" />
+          <input value={token} onChange={(e) => setToken(e.target.value)} placeholder="Paste secure invitation token" autoComplete="off" spellCheck={false} />
         </label>
-        <button type="submit" className="tm-btn tm-btn-outline tm-btn-block" disabled={busy}>
+        <button type="submit" className="tm-btn tm-btn-primary tm-btn-block" disabled={busy}>
           <Icon d={I.check} /> Accept &amp; Join Institution
+        </button>
+        <button type="button" className="tm-btn tm-btn-outline tm-btn-block" disabled={busy} onClick={onRecheck}>
+          <Icon d={I.reset} /> Re-check Active Memberships
         </button>
       </form>
     </div>
@@ -223,7 +232,7 @@ function CreateCard({ email, onCreated }: { email: string; onCreated: () => void
         <span className="tm-head-icon"><Icon d={I.building} size={24} /></span>
         <div className="tm-head-titles">
           <h3>Institution Details</h3>
-          <p>You will be assigned as Owner and an initial reporting period will be activated. You can edit these details later from your workspace.</p>
+          <p>You will be assigned as Owner and an initial reporting period will be activated.</p>
         </div>
       </div>
       <InstitutionForm

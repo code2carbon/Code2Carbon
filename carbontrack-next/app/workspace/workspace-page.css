@@ -580,3 +580,94 @@
         padding: 0 12px;
     }
 }
+
+/* Saved records */
+.team-page .wsp-totals {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 0 0 8px;
+}
+
+.team-page .wsp-totals div {
+    padding: 14px 16px;
+    background: rgba(16, 185, 129, 0.08);
+    border-radius: 14px;
+}
+
+.team-page .wsp-totals dt {
+    font-size: 0.8rem;
+    color: var(--cp-muted);
+}
+
+.team-page .wsp-totals dd {
+    margin: 2px 0 0;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--cp-ink);
+}
+
+.team-page .wsp-ledgers {
+    margin-top: 14px;
+}
+
+.team-page .wsp-ledgers details {
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.team-page .wsp-ledgers summary {
+    display: grid;
+    grid-template-columns: 1fr 100px 110px;
+    gap: 12px;
+    padding: 13px 4px;
+    font-size: 0.92rem;
+    color: var(--cp-muted);
+    cursor: pointer;
+}
+
+.team-page .wsp-ledgers summary strong {
+    color: var(--cp-ink);
+}
+
+.team-page .wsp-ledgers summary strong::before {
+    content: '▸';
+    display: inline-block;
+    width: 18px;
+}
+
+.team-page .wsp-ledgers details[open] summary strong::before {
+    content: '▾';
+}
+
+.team-page .wsp-ledgers summary span {
+    text-align: right;
+}
+
+.team-page .wsp-ledger-scroll {
+    padding-bottom: 14px;
+    overflow-x: auto;
+}
+
+.team-page .wsp-ledgers table {
+    width: 100%;
+    font-size: 0.86rem;
+    border-collapse: collapse;
+}
+
+.team-page .wsp-ledgers th,
+.team-page .wsp-ledgers td {
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+@media (max-width: 600px) {
+    .team-page .wsp-totals {
+        grid-template-columns: 1fr;
+    }
+
+    .team-page .wsp-ledgers summary {
+        grid-template-columns: 1fr 74px 84px;
+        gap: 8px;
+    }
+}

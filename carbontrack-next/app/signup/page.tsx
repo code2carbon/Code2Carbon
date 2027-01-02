@@ -1,18 +1,18 @@
 'use client';
 
 /*
- * Sign-up: create the account, then sign in. After sign-in the user registers their institute
- * or accepts an invitation that was emailed to them (/onboarding).
+ * Sign-up: create the account, then click the link in the confirmation email (/confirm-email). It signs
+ * the user in and continues to workspace setup (/onboarding).
  */
 
-import { Suspense, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  signOut,
+  resendConfirmation,
+  homePath,
   signUp,
-  DEMO_MODE,
-  DEMO_EMAIL,
+  useDb,
   validateConfirmPassword,
   validateEmail,
   validateFullName,
@@ -22,13 +22,13 @@ import '../home-ui.css';
 import './signup-ui.css';
 import '@/components/auth-form.css';
 import LeafLogo from '@/components/LeafLogo';
+import AuthCard, { EmailLinkForm } from '@/components/AuthCard';
 
 type Fields = { name: string; email: string; password: string; confirm: string };
 type Errors = Partial<Record<keyof Fields, string>>;
 
 /** Same rules and messages as the Flutter AuthService validators. */
 const validate = (f: Fields): Errors => {
-  if (DEMO_MODE) return {};
   const e: Errors = {
     name: validateFullName(f.name) ?? undefined,
     email: validateEmail(f.email) ?? undefined,
@@ -81,13 +81,20 @@ const Field = ({
   </div>
 );
 
-function SignupForm() {
+function SignupForm({ onConfirmationSent }: { onConfirmationSent: (email: string) => void }) {
   const router = useRouter();
+  const db = useDb();
+  const home = db?.session ? homePath(db) : null;
   const [fields, setFields] = useState<Fields>({ name: '', email: '', password: '', confirm: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Already signed in, or signed in right after sign-up when Supabase doesn't ask to confirm the email.
+  useEffect(() => {
+    if (home) router.replace(home);
+  }, [home, router]);
 
   const onChange = (id: keyof Fields, v: string) => {
     const next = { ...fields, [id]: v };
@@ -106,10 +113,7 @@ function SignupForm() {
     setFormError(null);
     try {
       const { needsConfirmation } = await signUp(fields.name, fields.email, fields.password);
-      // Account first, then sign in: send the new user to the login page with their email filled in.
-      await signOut();
-      const params = new URLSearchParams({ created: needsConfirmation ? 'confirm' : '1', email: fields.email.trim().toLowerCase() || DEMO_EMAIL });
-      router.push(`/login?${params}`);
+      if (needsConfirmation) onConfirmationSent(fields.email.trim().toLowerCase());
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not create your account.');
       setBusy(false);
@@ -120,8 +124,8 @@ function SignupForm() {
     <div className="card login-card glass-card">
       <div className="login-header">
         <LeafLogo />
-        <h3>Create your account</h3>
-        <p>Step 1 of 2. Create your account, then sign in to register your institute or accept an invitation.</p>
+        <h3>Create Assessor Account</h3>
+        <p>Create your account, confirm your email, then set up or join your institution workspace.</p>
       </div>
 
       <form className="login-form" id="signup-form" noValidate onSubmit={onSubmit}>
@@ -151,14 +155,26 @@ function SignupForm() {
 }
 
 export default function SignupPage() {
+  const [sentTo, setSentTo] = useState<string | null>(null);
+
+  if (sentTo)
+    return (
+      <AuthCard title="Confirm your email" intro="Your account is created. One last step before you set up your workspace.">
+        <EmailLinkForm
+          send={resendConfirmation}
+          submitLabel="Send a new link"
+          sentTo={sentTo}
+          sentMessage="Check your email and click the link to confirm your account."
+        />
+      </AuthCard>
+    );
+
   return (
     <div className="home-page signup-page">
       <section className="login-section signup-section">
         <div className="container">
           <div className="login-wrapper">
-            <Suspense fallback={null}>
-              <SignupForm />
-            </Suspense>
+            <SignupForm onConfirmationSent={setSentTo} />
           </div>
         </div>
       </section>

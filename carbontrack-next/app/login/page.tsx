@@ -1,18 +1,24 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import LoginForm from '@/components/LoginForm';
-import { DEMO_MODE } from '@/lib/workspace';
+import { homePath, safeNext, useDb } from '@/lib/workspace';
 import LeafLogo from '@/components/LeafLogo';
 import '../home-ui.css';
 import '../signup/signup-ui.css';
 
 function LoginCard() {
   const params = useSearchParams();
-  const next = params.get('next');
-  const created = params.get('created');
+  const router = useRouter();
+  const db = useDb();
+  // Signed in: back to the page that asked for it, else the workspace (or setup, with no institution yet).
+  const go = db?.session ? safeNext(params.get('next')) ?? homePath(db) : null;
+
+  useEffect(() => {
+    if (go) router.replace(go);
+  }, [go, router]);
 
   return (
     <div className="card login-card glass-card">
@@ -22,23 +28,14 @@ function LoginCard() {
         <p>Sign in to register your institute, accept an invitation or continue your work.</p>
       </div>
 
-      {DEMO_MODE && !created && (
+      {params.get('reset') && (
         <div className="login-form">
           <div className="auth-note" role="status">
-            Demo mode: leave the fields empty and press Sign In. Nothing is saved, and a refresh starts over.
+            <strong>Password updated.</strong> Sign in with your new password.
           </div>
         </div>
       )}
-      {created && (
-        <div className="login-form">
-          <div className="auth-note" role="status">
-            {created === 'confirm'
-              ? 'Account created. Open the confirmation link we emailed you, then sign in.'
-              : 'Account created. Sign in to continue.'}
-          </div>
-        </div>
-      )}
-      <LoginForm next={next} defaultEmail={params.get('email') ?? ''} />
+      <LoginForm />
 
       <div className="login-footer-text">
         Don&apos;t have an account?{' '}

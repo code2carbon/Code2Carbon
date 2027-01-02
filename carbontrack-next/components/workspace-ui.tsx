@@ -4,8 +4,8 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { getSession, signOut, useDb, type InviteStatus, type Role } from '@/lib/workspace';
+import { usePathname, useRouter } from 'next/navigation';
+import { getSession, homePath, refresh, signOut, switchOrganization, switchPeriod, useDb, type InviteStatus, type Role, type Session } from '@/lib/workspace';
 import './account-nav.css';
 
 /* ---------- Icons ---------- */
@@ -64,15 +64,6 @@ export const EmptyState = ({ icon, title, message, action }: { icon: ReactNode; 
 
 export const fmtDate = (iso: string) =>
   new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-export const timeAgo = (iso: string) => {
-  const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)} d ago`;
-  return fmtDate(iso);
-};
 
 export const Modal = ({ title, subtitle, onClose, children, wide }: { title: string; subtitle?: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) => {
   useEffect(() => {
@@ -144,12 +135,108 @@ export const Gate = ({ icon, title, message, action }: { icon: ReactNode; title:
   </section>
 );
 
+/* ---------- Sign-in check for the workspace pages ---------- */
+
+/**
+ * Protects a page: signed-out visitors go to /login (and come back after signing in), and users with no
+ * institution go to workspace setup. Render `blocked` while it is set: it is empty while loading or
+ * redirecting, or explains why the workspace could not be loaded.
+ */
+export function useGuard({ needOrg = true }: { needOrg?: boolean } = {}) {
+  const db = useDb();
+  const router = useRouter();
+  const pathname = usePathname();
+  const session = getSession(db);
+  const loadError = session ? db?.loadError : null;
+  const redirect = !db || loadError ? null : !session ? `/login?next=${pathname}` : needOrg && !session.active ? '/onboarding' : null;
+
+  useEffect(() => {
+    if (redirect) router.replace(redirect);
+  }, [redirect, router]);
+
+  const blocked: ReactNode = loadError ? (
+    <Gate
+      icon={I.info}
+      title="Could not load your workspace"
+      message={loadError}
+      action={<button type="button" className="tm-btn tm-btn-primary" onClick={() => void refresh()}><Icon d={I.reset} /> Try again</button>}
+    />
+  ) : !db || redirect ? (
+    <></>
+  ) : null;
+
+  return { db, session, blocked };
+}
+
+/**
+ * Logs out and lands on the homepage. The homepage opens first: signing out while a protected page is
+ * still on screen would make its guard send the user to /login instead.
+ */
+export function useLogout() {
+  const router = useRouter();
+  return async () => {
+    router.push('/');
+    for (let i = 0; i < 60 && window.location.pathname !== '/'; i++) await new Promise((r) => setTimeout(r, 50));
+    await signOut();
+  };
+}
+
 /* ---------- Account menu (used in every navbar) ---------- */
 
-export function AccountNav({ mobile, loginHref = '/login' }: { mobile?: boolean; loginHref?: string }) {
-  const db = useDb();
-  const session = getSession(db);
-  const router = useRouter();
+/** Who is signed in, where they are working, and what they can switch to. */
+function AccountMenu({ session, onClose }: { session: Session; onClose?: () => void }) {
+  const leave = useLogout();
+  const { user, active, memberships } = session;
+  const logout = () => {
+    onClose?.();
+    void leave();
+  };
+
+  return (
+    <>
+      <div className="c2c-acct-head">
+        <strong>{user.name}</strong>
+        <span>{user.email}</span>
+        {active && (
+          <span className="c2c-acct-org">
+            {active.org.name} · {active.membership.role.toUpperCase()}
+          </span>
+        )}
+      </div>
+      {active ? (
+        <>
+          <Link href="/profile" onClick={onClose}>My profile</Link>
+          <Link href="/profile#campus" onClick={onClose}>Campus details</Link>
+          <div className="c2c-acct-switch">
+            {memberships.length > 1 && (
+              <label>
+                <span>Institution</span>
+                <select value={active.org.id} onChange={(e) => void switchOrganization(e.target.value).catch(() => {})}>
+                  {memberships.map((m) => <option key={m.orgId} value={m.orgId}>{m.org.name}</option>)}
+                </select>
+              </label>
+            )}
+            {active.period && (
+              <label>
+                <span>Reporting period</span>
+                <select value={active.period.id} onChange={(e) => void switchPeriod(e.target.value).catch(() => {})}>
+                  {active.periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+          <Link href="/onboarding?tab=join" onClick={onClose}>Join another institution</Link>
+        </>
+      ) : (
+        <Link href="/onboarding" onClick={onClose}>Set up your workspace</Link>
+      )}
+      <button type="button" className="c2c-acct-out" onClick={logout}>Logout</button>
+    </>
+  );
+}
+
+export function AccountNav({ mobile, onClose }: { mobile?: boolean; onClose?: () => void }) {
+  const session = getSession(useDb());
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -167,58 +254,29 @@ export function AccountNav({ mobile, loginHref = '/login' }: { mobile?: boolean;
 
   if (!session) {
     return mobile ? (
-      <Link href={loginHref} className="nav-btn-login-mobile">Login</Link>
+      <Link href="/login" className="nav-btn-login-mobile" onClick={onClose}>Login / Sign up</Link>
     ) : (
-      <Link href={loginHref} className="btn-login-nav" id="login-nav-trigger">Login</Link>
+      <Link href="/login" className="btn-login-nav" id="login-nav-trigger">Login / Sign up</Link>
     );
   }
 
-  const logout = async () => {
-    setOpen(false);
-    await signOut();
-    router.push('/');
-  };
-
-  if (mobile) {
+  if (mobile)
     return (
-      <button type="button" className="nav-btn-login-mobile" onClick={logout}>
-        Sign out
-      </button>
+      <div className="c2c-acct-mobile">
+        <AccountMenu session={session} onClose={onClose} />
+      </div>
     );
-  }
 
-  const { user, active } = session;
+  const { user } = session;
   return (
     <div className="c2c-acct" ref={ref}>
-      <button type="button" className="c2c-acct-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="c2c-acct-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="c2c-acct-avatar">{user.name[0]?.toUpperCase()}</span>
         <span className="c2c-acct-name">{user.name.split(' ')[0]}</span>
       </button>
       {open && (
-        <div className="c2c-acct-menu" role="menu">
-          <div className="c2c-acct-head">
-            <strong>{user.name}</strong>
-            <span>{user.email}</span>
-            {active && (
-              <span className="c2c-acct-org">
-                {active.org.name} · {active.membership.role.toUpperCase()}
-              </span>
-            )}
-          </div>
-          {active && (
-            <>
-              <Link href="/profile" role="menuitem" onClick={() => setOpen(false)}>My profile</Link>
-              <Link href="/workspace" role="menuitem" onClick={() => setOpen(false)}>My workspace</Link>
-              <Link href="/access" role="menuitem" onClick={() => setOpen(false)}>My access</Link>
-            </>
-          )}
-          <Link href="/calculator" role="menuitem" onClick={() => setOpen(false)}>Calculator</Link>
-          <Link href="/onboarding" role="menuitem" onClick={() => setOpen(false)}>
-            {active ? 'Invitations & other institutes' : 'Register institute or accept invitation'}
-          </Link>
-          <button type="button" role="menuitem" className="c2c-acct-out" onClick={logout}>
-            Sign out
-          </button>
+        <div className="c2c-acct-menu">
+          <AccountMenu session={session} onClose={() => setOpen(false)} />
         </div>
       )}
     </div>
@@ -230,7 +288,7 @@ export type NavKey = 'calculator' | 'planner' | 'workspace' | 'team' | 'onboardi
 /**
  * Site navigation, by sign-in state:
  *  - signed out:            public sections only (Home, About, Methodology, Features, Privacy)
- *  - signed in, no institute: + Calculator, Planner (/planner), Institute (register form + invitations)
+ *  - signed in, no institute: + Workspace Setup (register form + invitations)
  *  - member of an institute: + Calculator, Planner, Workspace, and Team when their access includes
  *                             viewing Team & Members (all roles by default, as in the Flutter app)
  * `base` is '' on the homepage (in-page anchors) and '/' elsewhere.
@@ -252,19 +310,16 @@ export function SiteNavLinks({ current, base = '/', onClick }: { current?: NavKe
       {section('about', 'About')}
       {section('methodology', 'Methodology')}
       {section('features', 'Features')}
-      {session && (
-        <>
-          <Link href="/calculator" className={cls('calculator')} onClick={onClick}>Calculator</Link>
-          <Link href="/planner" className={cls('planner')} onClick={onClick}>Planner</Link>
-          {!session.active ? (
-            <Link href="/onboarding" className={cls('onboarding')} onClick={onClick}>Institute</Link>
-          ) : (
-            <>
-              <Link href="/workspace" className={cls(current === 'team' ? 'team' : 'workspace')} onClick={onClick}>Workspace</Link>
-            </>
-          )}
-        </>
-      )}
+      {session &&
+        (session.active ? (
+          <>
+            <Link href="/calculator" className={cls('calculator')} onClick={onClick}>Calculator</Link>
+            <Link href="/planner" className={cls('planner')} onClick={onClick}>Planner</Link>
+            <Link href="/workspace" className={cls(current === 'team' ? 'team' : 'workspace')} onClick={onClick}>Workspace</Link>
+          </>
+        ) : (
+          <Link href={homePath(db)} className={cls('onboarding')} onClick={onClick}>{db?.loadError ? 'Workspace' : 'Workspace Setup'}</Link>
+        ))}
       {!session && section('privacy', 'Privacy')}
     </>
   );
@@ -302,7 +357,7 @@ export function AppNavbar({ current, solid }: { current?: NavKey; solid?: boolea
 
         <nav className={`nav-menu${open ? ' active' : ''}`} id="nav-menu">
           <SiteNavLinks current={current} onClick={close} />
-          <AccountNav mobile />
+          <AccountNav mobile onClose={close} />
         </nav>
 
         <div className="nav-actions">

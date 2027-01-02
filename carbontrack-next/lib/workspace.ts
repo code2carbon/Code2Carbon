@@ -4,7 +4,7 @@
  * Workspace store — accounts, institutions, memberships, reporting periods, invitations and
  * module permissions, backed by the Flutter app's Supabase project (same database, same rules).
  *
- *   Auth                     supabase.auth (signUp with full_name, signInWithPassword, recovery OTP)
+ *   Auth                     supabase.auth (signUp with full_name, signInWithPassword, email links)
  *   createOrganization       create_institution_with_period RPC (creator becomes Owner)
  *   updateOrganization       institutions update (Owner / Admin, RLS)
  *   createPeriod             reporting_periods insert (overlaps rejected by the database)
@@ -20,9 +20,6 @@
 
 import { useSyncExternalStore } from 'react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import { DEMO_ACCOUNT, DEMO_MODE } from '@/demo/demo';
-
-export { DEMO_MODE };
 
 /* ---------- Roles & module permissions (ported from member_service.dart) ---------- */
 
@@ -84,9 +81,6 @@ export const ORG_TYPES = [
 ];
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/* Demo mode (demo/demo.ts) is off while the site runs on the app's Supabase project. */
-export const DEMO_EMAIL = DEMO_ACCOUNT.email;
 
 /* ---------- Validators (ported from auth_service.dart, institution_service.dart, member_service.dart) ---------- */
 
@@ -200,7 +194,9 @@ export type Organization = {
   createdAt: string;
 };
 
-export type Period = { id: string; orgId: string; name: string; startDate: string; endDate: string };
+export type PeriodStatus = 'draft' | 'active' | 'closed';
+
+export type Period = { id: string; orgId: string; name: string; startDate: string; endDate: string; status: PeriodStatus };
 
 export type Membership = {
   id: string;
@@ -229,8 +225,6 @@ export type Invitation = {
 /** An invitation waiting for the signed-in account (get_my_pending_invitations). */
 export type PendingInvite = { id: string; orgId: string; orgName: string; role: InviteRole; expiresAt: string; createdAt: string };
 
-export type Activity = { id: string; orgId: string; actorId: string; message: string; at: string };
-
 export type WorkspaceDb = DB;
 
 type DB = {
@@ -242,8 +236,9 @@ type DB = {
   overrides: Record<string, Matrix>; // custom module access, keyed by membership id
   myPerms: Record<string, Matrix>; // effective permissions of the signed-in user, keyed by org id
   myInvites: PendingInvite[];
-  activity: Activity[];
   session: { userId: string } | null;
+  loadError: string | null; // memberships or periods could not be read, so "no institution" can't be assumed
+  recovery: boolean; // signed in from a password-reset link that has not been used to set a password yet
   activeOrg: Record<string, string>; // userId -> orgId
   activePeriod: Record<string, string>; // `${userId}:${orgId}` -> periodId
 };
@@ -257,8 +252,9 @@ const EMPTY: DB = {
   overrides: {},
   myPerms: {},
   myInvites: [],
-  activity: [],
   session: null,
+  loadError: null,
+  recovery: false,
   activeOrg: {},
   activePeriod: {},
 };
@@ -275,6 +271,27 @@ export const supabase = (): SupabaseClient => {
   if (!url || !key) fail('Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local.');
   client = createClient(url!, key!);
   return client;
+};
+
+/* ---------- Email links (sign-up confirmation, password reset) ---------- */
+
+/**
+ * True when this page was opened from an email link that Supabase rejected (expired or already used).
+ * Supabase reports it in the address, e.g. `#error=access_denied&error_code=otp_expired`.
+ */
+export const emailLinkError =
+  typeof window !== 'undefined' &&
+  [window.location.hash.slice(1), window.location.search.slice(1)].some((part) => {
+    const p = new URLSearchParams(part);
+    return p.has('error_code') || p.has('error_description');
+  });
+
+/* User who opened a valid password-reset link in this tab. Kept in sessionStorage so that refreshing
+   the page doesn't use up the link. */
+const RECOVERY_KEY = 'c2c.recovery';
+const setRecoveryUser = (userId: string | null) => {
+  if (userId) sessionStorage.setItem(RECOVERY_KEY, userId);
+  else sessionStorage.removeItem(RECOVERY_KEY);
 };
 
 /* ---------- Store plumbing ---------- */
@@ -298,6 +315,8 @@ const start = () => {
   supabase().auth.onAuthStateChange((event, session) => {
     if (event === 'TOKEN_REFRESHED' && session?.user.id === currentUser?.id) return;
     currentUser = session?.user ?? null;
+    if (event === 'PASSWORD_RECOVERY') setRecoveryUser(currentUser?.id ?? null);
+    else if (event === 'SIGNED_OUT') setRecoveryUser(null);
     setTimeout(() => void reload(), 0);
   });
 };
@@ -379,6 +398,7 @@ const toPeriod = (r: Row): Period => ({
   name: str(r.name),
   startDate: str(r.start_date),
   endDate: str(r.end_date),
+  status: str(r.status) as PeriodStatus,
 });
 
 const toInvite = (r: Row): Invitation => ({
@@ -400,6 +420,13 @@ const toPerm = (r: Row): Perm => ({
   canDelete: !!r.can_delete,
 });
 
+/** Reads the workspace can't do without: a failure must not look like "no institution" or "no periods". */
+const must = async <T,>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>, fallback: T): Promise<T> => {
+  const { data, error } = await p;
+  if (error) throw error;
+  return data ?? fallback;
+};
+
 /** Reads that RLS may refuse (e.g. an editor listing invitations) count as empty, as in the app. */
 const soft = async <T,>(p: PromiseLike<{ data: T | null; error: unknown }>, fallback: T): Promise<T> => {
   try {
@@ -417,17 +444,22 @@ const reload = async () => {
   const user = currentUser;
   const next = await load(user).catch((e) => {
     console.error('Could not load the workspace from Supabase:', e);
-    return { ...EMPTY, session: user ? { userId: user.id } : null, accounts: user ? [selfAccount(user, '')] : [] };
+    return {
+      ...EMPTY,
+      session: user ? { userId: user.id } : null,
+      accounts: user ? [selfAccount(user, '')] : [],
+      loadError: errorText(e, 'Could not load your workspace.'),
+    };
   });
   if (seq !== loadSeq) return; // a newer load started meanwhile
-  cacheDb = next;
+  cacheDb = { ...next, recovery: !!user && sessionStorage.getItem(RECOVERY_KEY) === user.id };
   resolveFirstLoad?.();
   resolveFirstLoad = null;
   emit();
 };
 
-/** Reloads now and waits for it (used after sign-in and every change). */
-const refresh = async () => {
+/** Reloads now and waits for it (used after sign-in and every change, "Try again" and "Re-check"). */
+export const refresh = async () => {
   start();
   const { data } = await supabase().auth.getSession();
   currentUser = data.session?.user ?? null;
@@ -446,7 +478,7 @@ const load = async (user: User | null): Promise<DB> => {
 
   const [profile, myRows, myInvites] = await Promise.all([
     soft(sb.from('profiles').select('full_name').eq('id', user.id).maybeSingle(), null as Row | null),
-    soft(
+    must(
       sb
         .from('institution_members')
         .select('id, institution_id, user_id, role, status, joined_at, invited_by, institutions(*)')
@@ -479,7 +511,7 @@ const load = async (user: User | null): Promise<DB> => {
 
   const periods = activeOrgIds.length
     ? (
-        await soft(
+        await must(
           sb
             .from('reporting_periods')
             .select('id, institution_id, name, start_date, end_date, status')
@@ -580,14 +612,16 @@ const nameFromEmail = (email: string) => {
   return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : 'User';
 };
 
-/** Turns a Supabase / Postgres error into the message shown to the user. */
-const dbFail = (error: { message?: string; code?: string } | null | undefined, fallback: string): never => {
-  const msg = error?.message ?? '';
-  if (/row-level security|permission denied/i.test(msg) || error?.code === '42501') return fail('You do not have permission to do this.');
-  if (/overlap/i.test(msg)) return fail('Reporting period dates overlap an existing period.');
-  if (/failed to fetch|network/i.test(msg)) return fail('Network error. Please check your internet connection.');
-  return fail(msg || fallback);
+/** Message shown to the user for a Supabase / Postgres error. Errors raised by the app's functions are shown as they are. */
+export const errorText = (error: unknown, fallback: string): string => {
+  const { message: msg = '', code } = (error ?? {}) as { message?: string; code?: string };
+  if (/row-level security|permission denied/i.test(msg) || code === '42501') return 'You do not have permission to do this.';
+  if (/overlap/i.test(msg)) return 'Reporting period dates overlap an existing period.';
+  if (/failed to fetch|network/i.test(msg)) return 'Network error. Please check your internet connection.';
+  return msg || fallback;
 };
+
+const dbFail = (error: unknown, fallback: string): never => fail(errorText(error, fallback));
 
 /** Current snapshot, waiting for the first load if the page has only just opened. */
 const ready = async (): Promise<DB> => {
@@ -610,11 +644,12 @@ export const effectiveStatus = (inv: Pick<Invitation, 'status' | 'expiresAt'>): 
 /**
  * Where to send a signed-in user, as in the Flutter main shell: anyone with an active membership
  * opens their workspace (whatever their role), and someone with no institution yet goes to onboarding.
+ * If loading failed, the workspace page explains it; the setup form must not appear by mistake.
  */
 export const homePath = (db: DB | null) => {
   const id = db?.session?.userId;
   if (!db || !id) return '/signup';
-  return db.memberships.some((m) => m.userId === id && m.active) ? '/workspace' : '/onboarding';
+  return db.loadError || db.memberships.some((m) => m.userId === id && m.active) ? '/workspace' : '/onboarding';
 };
 
 export const isOwner = (session: Session | null) => session?.active?.membership.role === 'owner';
@@ -663,7 +698,12 @@ export const getSession = (db: DB | null): Session | null => {
   if (chosen) {
     // Newest first, like the Flutter period list (ordered by start_date desc).
     const periods = db.periods.filter((p) => p.orgId === chosen.orgId).sort((a, b) => b.startDate.localeCompare(a.startDate));
-    const picked = periods.find((p) => p.id === db.activePeriod?.[`${user.id}:${chosen.orgId}`]) ?? periods[0] ?? null;
+    // Same rule as the app (_activateMembership): last used, then an active period, then the newest.
+    const picked =
+      periods.find((p) => p.id === db.activePeriod[`${user.id}:${chosen.orgId}`]) ??
+      periods.find((p) => p.status === 'active') ??
+      periods[0] ??
+      null;
     active = { membership: chosen, org: chosen.org, period: picked, periods };
   }
   return { user, memberships, active, lostAccess };
@@ -692,13 +732,6 @@ export const orgInvitations = (db: DB, orgId: string) =>
     .map((i) => ({ ...i, status: effectiveStatus(i) }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-/** The app's database has no activity log table yet, so the feed stays empty. */
-export const orgActivity = (db: DB, orgId: string, limit = 12) =>
-  db.activity
-    .filter((a) => a.orgId === orgId)
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, limit);
-
 /* ---------- Auth (auth_repository.dart) ---------- */
 
 const authMessage = (msg: string) => {
@@ -710,13 +743,22 @@ const authMessage = (msg: string) => {
   return msg || 'Authentication failed. Please try again.';
 };
 
+const confirmUrl = () => `${window.location.origin}/confirm-email`;
+
+/** Sends the sign-up confirmation link again. */
+export const resendConfirmation = async (email: string) => {
+  check(validateEmail(email));
+  const { error } = await supabase().auth.resend({ type: 'signup', email: norm(email), options: { emailRedirectTo: confirmUrl() } });
+  if (error) fail(authMessage(error.message));
+};
+
 /** Creates the account. Returns whether Supabase wants the email confirmed before the first sign-in. */
 export const signUp = async (name: string, email: string, password: string) => {
   check(validateFullName(name), validateEmail(email), validatePassword(password));
   const { data, error } = await supabase().auth.signUp({
     email: norm(email),
     password,
-    options: { data: { full_name: name.trim() }, emailRedirectTo: `${window.location.origin}/login` },
+    options: { data: { full_name: name.trim() }, emailRedirectTo: confirmUrl() },
   });
   if (error) fail(authMessage(error.message));
   // Supabase hides existing emails behind a fake user with no identities.
@@ -737,28 +779,32 @@ export const signOut = async () => {
   await refresh();
 };
 
-/* ---------- Password recovery (resetPasswordForEmail + recovery OTP, as in the app) ---------- */
+/* ---------- Password recovery (link in the email -> /reset-password) ---------- */
 
-/** Sends the recovery email. Returns no code: the code arrives by email. */
-export const requestPasswordReset = async (email: string): Promise<string | null> => {
+/** Emails a password-reset link. Succeeds even if no account uses this email (Supabase doesn't tell). */
+export const requestPasswordReset = async (email: string) => {
   check(validateEmail(email));
   const { error } = await supabase().auth.resetPasswordForEmail(norm(email), {
-    redirectTo: `${window.location.origin}/forgot-password`,
+    redirectTo: `${window.location.origin}/reset-password`,
   });
   if (error) fail(authMessage(error.message));
-  return null;
 };
 
-/** Verifies the recovery code, sets the new password and signs the user in (verifyOTP + updateUser). */
-export const resetPassword = async (email: string, code: string, newPassword: string) => {
-  check(validateEmail(email));
-  if (code.trim().length < 6) fail('Enter the recovery code from your email.');
+/** Sets the new password for the user signed in by the reset link, then signs this browser out. */
+export const updatePassword = async (newPassword: string) => {
   check(validatePassword(newPassword));
-  const sb = supabase();
-  const { error } = await sb.auth.verifyOtp({ email: norm(email), token: code.trim(), type: 'recovery' });
-  if (error) fail('This reset link or code is invalid or has expired. Please request a new one.');
-  const { error: upd } = await sb.auth.updateUser({ password: newPassword });
-  if (upd) fail(authMessage(upd.message));
+  const auth = supabase().auth;
+  const { error } = await auth.updateUser({ password: newPassword });
+  if (error) {
+    if (/session/i.test(error.message)) {
+      setRecoveryUser(null); // /reset-password then offers a new link
+      await refresh();
+      fail('Your password reset link is no longer valid.');
+    }
+    fail(authMessage(error.message));
+  }
+  setRecoveryUser(null);
+  await auth.signOut({ scope: 'local' });
   await refresh();
 };
 
@@ -853,10 +899,12 @@ export const createOrganization = async (input: OrganizationInput) => {
     p_period_end_date: input.periodEnd,
   });
   if (error) dbFail(error, 'Unable to create the institution. Please try again.');
-  const orgId = str((data as { institution?: Row })?.institution?.id);
+  const created = data as { institution?: Row; period?: Row } | null;
+  const orgId = str(created?.institution?.id);
   if (orgId) {
     saveAssets(orgId, input);
     setPref(PREF_ORG(u.id), orgId);
+    if (created?.period?.id) setPref(PREF_PERIOD(u.id, orgId), str(created.period.id));
   }
   await refresh();
 };
@@ -925,12 +973,11 @@ export const createInvitation = async (orgId: string, email: string, role: Invit
 };
 
 /** Accepts an invitation with its token; the signed-in email must match the invited email. */
-export const acceptInvitation = async (ref: { token: string } | { id: string }) => {
-  if (!('token' in ref)) return fail('Paste the invitation token you received to accept this invitation.');
-  check(validateInviteToken(ref.token));
+export const acceptInvitation = async (token: string) => {
+  check(validateInviteToken(token));
   const db = await ready();
   const u = sessionUser(db);
-  const { data, error } = await supabase().rpc('accept_institution_invitation', { p_token: ref.token.trim() });
+  const { data, error } = await supabase().rpc('accept_institution_invitation', { p_token: token.trim() });
   if (error) dbFail(error, 'Could not accept the invitation.');
   const inst = (data as { institution?: Row })?.institution;
   if (inst?.id) setPref(PREF_ORG(u.id), str(inst.id));

@@ -6,23 +6,19 @@
  * Managing other members' access stays on the Team page.
  */
 
-import { useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ACTIONS,
   MODULES,
   ROLE_INFO,
   canViewTeam,
   defaultMatrix,
-  getSession,
   inviteRolesFor,
   permissionsFor,
-  useDb,
   type Matrix,
   type Role,
 } from '@/lib/workspace';
-import { AppNavbar, Gate, Hero, I, Icon, RoleBadge, fmtDate } from '@/components/workspace-ui';
+import { AppNavbar, Hero, I, Icon, RoleBadge, fmtDate, useGuard } from '@/components/workspace-ui';
 import '../team/team-ui.css';
 import '../workspace-ui.css';
 import './access-ui.css';
@@ -40,30 +36,9 @@ const GROUPS = MODULES.reduce<{ group: string; mods: typeof MODULES }[]>((acc, m
 const count = (m: Matrix, key: (typeof ACTIONS)[number]['key']) => MODULES.filter((mod) => m[mod.key]?.[key]).length;
 
 export default function AccessPage() {
-  const db = useDb();
-  const router = useRouter();
-  const session = getSession(db);
-  const noOrg = !!session && !session.active;
+  const { db, session, blocked } = useGuard();
 
-  useEffect(() => {
-    if (noOrg) router.replace('/onboarding');
-  }, [noOrg, router]);
-
-  if (!db || noOrg) return <><AppNavbar current="access" /><div className="team-page" /></>;
-  if (!session?.active)
-    return (
-      <>
-        <AppNavbar current="access" />
-        <div className="team-page">
-          <Gate
-            icon={I.lock}
-            title="Sign in to see your access"
-            message="Your module permissions are shown after you sign in."
-            action={<Link className="tm-btn tm-btn-primary" href="/login?next=/access">Sign in</Link>}
-          />
-        </div>
-      </>
-    );
+  if (blocked || !db || !session?.active) return <><AppNavbar current="access" /><div className="team-page">{blocked}</div></>;
 
   const { org, membership } = session.active;
   const role = membership.role;

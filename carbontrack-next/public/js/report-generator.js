@@ -44,12 +44,14 @@
     // =========================================================================
     // 1. AUTHORITATIVE DETERMINISTIC DATA MODEL BUILDER
     // =========================================================================
+    const NOT_PROVIDED = 'Not provided';
+
     function buildReportDataModel() {
         const orgName = document.getElementById('org-name')?.value?.trim() || 'Institutional Campus';
-        const orgAddress = document.getElementById('org-address')?.value?.trim() || 'Campus Address, Maharashtra, India';
-        const orgContact = document.getElementById('org-contact')?.value?.trim() || '+91 20 2765 3168';
-        const orgEmail = document.getElementById('org-email')?.value?.trim() || 'sustainability@institution.edu.in';
-        const orgWebsite = document.getElementById('org-website')?.value?.trim() || 'https://institution.edu.in';
+        const orgAddress = document.getElementById('org-address')?.value?.trim() || NOT_PROVIDED;
+        const orgContact = document.getElementById('org-contact')?.value?.trim() || NOT_PROVIDED;
+        const orgEmail = document.getElementById('org-email')?.value?.trim() || NOT_PROVIDED;
+        const orgWebsite = document.getElementById('org-website')?.value?.trim() || NOT_PROVIDED;
         const campusAreaAcres = parseFloat(document.getElementById('org-total-area')?.value) || 0;
         const builtUpSqm = parseFloat(document.getElementById('org-builtup-area')?.value) || 0;
         const totalPopulation = parseFloat(document.getElementById('org-population')?.value) || 0;
@@ -67,8 +69,13 @@
         const formattedReportDate = now.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
         const currentYr = now.getFullYear();
         const prevYr = currentYr - 1;
-        const dynamicReportingYear = `Financial Year ${prevYr}–${currentYr} (FY ${currentYr})`;
-        const dynamicPeriodText = `1st April ${prevYr} to 31st March ${currentYr}`;
+        // The selected reporting period; the current fiscal year only when a page has none (test_runner.html)
+        const field = (id) => document.getElementById(id)?.value || '';
+        const longDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        const dynamicReportingYear = field('period-name') || `Financial Year ${prevYr}–${currentYr} (FY ${currentYr})`;
+        const dynamicPeriodText = field('period-start') && field('period-end')
+            ? `${longDate(field('period-start'))} to ${longDate(field('period-end'))}`
+            : `1st April ${prevYr} to 31st March ${currentYr}`;
 
         // Standard Emission Conversion Factors (ISO 14064 / CEA / IPCC / DEFRA)
         const EMISSION_FACTORS = {
@@ -666,7 +673,7 @@
                         ${inst.name}
                     </h1>
                     <p style="font-size: 1.05rem; font-weight: 600; color: #2c3e50; margin: 0;">
-                        ${inst.address}
+                        ${inst.address === NOT_PROVIDED ? '' : inst.address}
                     </p>
                 </div>
 
@@ -964,7 +971,7 @@
 
                         <div style="font-size: 0.9rem; text-align: justify; line-height: 1.65;">
                             <p style="margin-bottom: 12px;">
-                                <strong>${inst.name}</strong>, located at ${inst.address}, represents an esteemed educational and technical center committed to delivering high-quality academic instruction, professional engineering development, and holistic student empowerment.
+                                <strong>${inst.name}</strong>${inst.address === NOT_PROVIDED ? '' : `, located at ${inst.address},`} represents an esteemed educational and technical center committed to delivering high-quality academic instruction, professional engineering development, and holistic student empowerment.
                             </p>
 
                             <p style="margin-bottom: 12px;">
@@ -1988,8 +1995,89 @@
     // =========================================================================
     // 6. DYNAMIC POST-RENDER PAGINATION & TOC LINKER
     // =========================================================================
+    const isHeading = (el) => !!el && /^H[1-6]$/.test(el.tagName);
+    const heightOf = (el) => el.getBoundingClientRect().height;
+
+    /** Plain wrappers and stacks can continue on the next page; bordered boxes, columns and text stay in one piece. */
+    function isWrapper(el) {
+        const style = el.ownerDocument.defaultView.getComputedStyle(el);
+        const stacked = style.display === 'block' ||
+            (style.display === 'flex' && style.flexDirection === 'column') ||
+            (style.display === 'grid' && !style.gridTemplateColumns.includes(' '));
+        return el.tagName === 'DIV' && el.children.length > 0 && stacked && style.borderTopWidth === '0px' &&
+            ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+    }
+
+    /** Moves the rows below `limit` into `next`, a copy of the table with the same heading row. */
+    function moveRows(table, next, limit) {
+        const body = table.tBodies[0];
+        if (!body) return false;
+        const rows = [...body.rows];
+        let at = rows.findIndex(r => r.getBoundingClientRect().bottom > limit);
+        // A scope title row stays with the rows under it
+        while (at > 0 && rows[at - 1].cells.length === 1) at--;
+        if (at < 1) return false;
+        if (table.tHead) {
+            [...table.tHead.rows[0].cells].forEach(c => { c.style.width = `${c.getBoundingClientRect().width}px`; });
+            next.appendChild(table.tHead.cloneNode(true));
+        }
+        const nextBody = next.appendChild(body.cloneNode(false));
+        rows.slice(at).forEach(r => nextBody.appendChild(r));
+        return true;
+    }
+
+    /**
+     * Moves everything in `from` that ends below `limit` to `to`. Tables move whole; only a table taller than
+     * an empty page (`room`) is continued, between two rows. Headings move together with what follows them.
+     */
+    function moveOverflow(from, to, limit, room, skip) {
+        const items = [...from.children].slice(skip);
+        const at = items.findIndex(el => el.getBoundingClientRect().bottom > limit);
+        if (at < 0) return false;
+        const item = items[at];
+        const next = item.cloneNode(false);
+        const split = item.tagName === 'TABLE'
+            ? heightOf(item) > room && moveRows(item, next, limit)
+            : isWrapper(item) && moveOverflow(item, next, limit, room, 0);
+        const whole = !split || !item.children.length;
+        let first = at;
+        if (whole) while (first > 0 && isHeading(items[first - 1])) first--;
+        to.append(...items.slice(first, at), split ? next : item, ...items.slice(at + 1));
+        if (split && whole) item.remove();
+        return true;
+    }
+
+    /** Continues a page that is taller than one A4 sheet on new pages with the same header and footer. */
+    function fitToSheets(page) {
+        for (let guard = 0; guard < 50; guard++) {
+            const [body, footer] = page.children;
+            if (page.children.length !== 2) return; // the cover
+            const style = page.ownerDocument.defaultView.getComputedStyle(page);
+            const sheet = parseFloat(style.minHeight);
+            if (!sheet || heightOf(page) <= sheet + 1) return;
+
+            const limit = page.getBoundingClientRect().top + sheet - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) - heightOf(footer);
+            const header = body.firstElementChild;
+            const room = limit - header.getBoundingClientRect().bottom - parseFloat(page.ownerDocument.defaultView.getComputedStyle(header).marginBottom);
+            const next = page.cloneNode(false);
+            const nextBody = next.appendChild(body.cloneNode(false));
+            nextBody.appendChild(header.cloneNode(true));
+            next.appendChild(footer.cloneNode(true));
+            if (!moveOverflow(body, nextBody, limit, room, 1)) return;
+            page.after(next);
+            if (body.children.length === 1) {
+                // Nothing fitted beside the header: one block is taller than a sheet and can't be divided
+                page.remove();
+                return;
+            }
+            page = next;
+        }
+    }
+
+    /** Fits every page to A4, then fills in "Page X of Y" and the table of contents. The report must be visible. */
     function paginateReport(container) {
         if (!container) return;
+        container.querySelectorAll('.report-page').forEach(fitToSheets);
         const pages = container.querySelectorAll('.report-page');
         const total = pages.length;
 
@@ -2032,35 +2120,50 @@
     // =========================================================================
     // 7. USER ACTION HANDLERS (VIEW IN TAB & DIRECT DOWNLOAD)
     // =========================================================================
-    async function openReportInNewTab() {
-        const model = buildReportDataModel();
-        
-        // Show status feedback
-        if (typeof window.showToast === 'function') {
-            window.showToast('Synthesizing report & environmental insights...', 'info');
-        }
+    /** Resolves when the page, its images and its fonts are loaded, or after 8 seconds. */
+    function whenReady(win) {
+        const loaded = new Promise(resolve => {
+            if (win.document.readyState === 'complete') resolve();
+            else win.addEventListener('load', resolve, { once: true });
+        }).then(() => win.document.fonts.ready);
+        return Promise.race([loaded, new Promise(resolve => setTimeout(resolve, 8000))]);
+    }
 
-        const aiResponse = await fetchAIInsights(model);
-        const reportHtml = buildAccreditedReportHTML(model, aiResponse);
-
+    /** Opens the report in a new tab. With `print`, also starts the browser's print dialog (Save as PDF). */
+    async function openReportInNewTab({ print = false } = {}) {
+        // Opened right away: browsers block a tab that opens some time after the click
         const win = window.open('', '_blank');
         if (!win) {
             alert('Pop-up blocked! Please allow pop-ups for this website to view the report.');
             return;
         }
+        win.document.title = 'Preparing report…';
+        win.document.body.innerHTML = '<p style="font: 16px Arial, sans-serif; text-align: center; margin-top: 30vh;">Preparing your report…</p>';
 
+        let model, reportHtml;
+        try {
+            model = buildReportDataModel();
+            reportHtml = buildAccreditedReportHTML(model, await fetchAIInsights(model));
+        } catch (err) {
+            console.error('Report error:', err);
+            win.document.title = 'Report error';
+            win.document.body.firstElementChild.textContent = `The report could not be prepared: ${err.message}`;
+            return;
+        }
+        if (win.closed) return;
+
+        win.document.open();
         win.document.write(`
             <!DOCTYPE html>
             <html lang="en">
             <head>
                 <meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <title>${model.institution.name} — Institutional Carbon Footprint Report</title>
                 <link rel="preconnect" href="https://fonts.googleapis.com">
                 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
                 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
                 <style>
-                    * { box-sizing: border-box; }
+                    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                     body {
                         background: #525659;
                         margin: 0;
@@ -2115,6 +2218,7 @@
                             margin: 0;
                         }
                         body {
+                            display: block;
                             background: #ffffff !important;
                             padding: 0 !important;
                         }
@@ -2131,6 +2235,13 @@
                             break-after: page !important;
                             border: 2.5px solid #00b050 !important;
                         }
+                        .report-page:last-child {
+                            page-break-after: auto !important;
+                            break-after: auto !important;
+                        }
+                        thead { display: table-header-group; }
+                        tr, img, svg { break-inside: avoid; }
+                        h1, h2, h3, h4 { break-after: avoid; }
                     }
                 </style>
             </head>
@@ -2142,98 +2253,25 @@
                 <div id="report-container-root">
                     ${reportHtml}
                 </div>
-                <script>
-                    // Post-render dynamic pagination in new tab
-                    (function() {
-                        const pages = document.querySelectorAll('.report-page');
-                        const total = pages.length;
-                        const sectionMap = {};
-
-                        pages.forEach((p, idx) => {
-                            const pNum = idx + 1;
-                            const cur = p.querySelector('.page-current');
-                            const tot = p.querySelector('.page-total');
-                            if (cur) cur.textContent = pNum;
-                            if (tot) tot.textContent = total;
-
-                            const secs = p.querySelectorAll('[data-section-id]');
-                            secs.forEach(s => {
-                                const id = s.getAttribute('data-section-id');
-                                if (id && !sectionMap[id]) sectionMap[id] = pNum;
-                            });
-                        });
-
-                        document.querySelectorAll('.page-total').forEach(sp => { sp.textContent = total; });
-
-                        document.querySelectorAll('.toc-page-num').forEach(el => {
-                            const tgt = el.getAttribute('data-target');
-                            if (tgt && sectionMap[tgt]) el.textContent = sectionMap[tgt];
-                        });
-                    })();
-                </script>
             </body>
             </html>
         `);
         win.document.close();
+        // Browsers suggest the page title as the PDF's file name
+        win.document.title = `${model.institution.name} Carbon Footprint Report ${model.institution.reportingYear}`;
+
+        await whenReady(win);
+        if (win.closed) return;
+        paginateReport(win.document);
+        if (print) {
+            win.focus();
+            win.setTimeout(() => win.print(), 100);
+        }
     }
 
-    async function downloadReportPDFDirectly() {
-        const model = buildReportDataModel();
-        
-        if (typeof window.showToast === 'function') {
-            window.showToast('Generating accredited PDF report...', 'info');
-        }
-
-        const aiResponse = await fetchAIInsights(model);
-        const reportHtml = buildAccreditedReportHTML(model, aiResponse);
-        const cleanName = model.institution.name.replace(/[^a-zA-Z0-9_-]/g, '_');
-
-        // Create temporary container
-        const tempContainer = document.createElement('div');
-        tempContainer.id = 'active-pdf-export-container';
-        tempContainer.style.position = 'fixed';
-        tempContainer.style.top = '0';
-        tempContainer.style.left = '0';
-        tempContainer.style.width = '210mm';
-        tempContainer.style.background = '#ffffff';
-        tempContainer.style.zIndex = '999999';
-        tempContainer.style.opacity = '1';
-        tempContainer.innerHTML = reportHtml;
-
-        document.body.appendChild(tempContainer);
-
-        // Run post-render dynamic pagination
-        paginateReport(tempContainer);
-
-        const opt = {
-            margin: [0, 0, 0, 0],
-            filename: `${cleanName}_Carbon_Footprint_Assessment_Report.pdf`,
-            image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true, logging: false, windowWidth: 794 },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-        };
-
-        if (typeof window.html2pdf !== 'undefined') {
-            window.html2pdf().set(opt).from(tempContainer).save().then(() => {
-                if (document.body.contains(tempContainer)) {
-                    document.body.removeChild(tempContainer);
-                }
-                if (typeof window.showToast === 'function') {
-                    window.showToast('PDF downloaded successfully!', 'success');
-                }
-            }).catch(err => {
-                console.error('html2pdf download error:', err);
-                if (document.body.contains(tempContainer)) {
-                    document.body.removeChild(tempContainer);
-                }
-                openReportInNewTab();
-            });
-        } else {
-            if (document.body.contains(tempContainer)) {
-                document.body.removeChild(tempContainer);
-            }
-            openReportInNewTab();
-        }
+    /** "Download Report (PDF)": the same report as View Summary, straight to the print dialog. */
+    function downloadReportPDF() {
+        return openReportInNewTab({ print: true });
     }
 
     // Modal preview support
@@ -2288,7 +2326,7 @@
         if (btnDirectDownload) {
             btnDirectDownload.onclick = function (e) {
                 e.preventDefault();
-                downloadReportPDFDirectly();
+                downloadReportPDF();
             };
         }
 
@@ -2302,7 +2340,7 @@
         if (btnDirectDownloadSticky) {
             btnDirectDownloadSticky.onclick = function (e) {
                 e.preventDefault();
-                downloadReportPDFDirectly();
+                downloadReportPDF();
             };
         }
 
@@ -2323,7 +2361,7 @@
         if (btnModalDownload) {
             btnModalDownload.onclick = function (e) {
                 e.preventDefault();
-                downloadReportPDFDirectly();
+                downloadReportPDF();
             };
         }
 
@@ -2336,7 +2374,7 @@
     }
 
     window.openReportInNewTab = openReportInNewTab;
-    window.downloadReportPDFDirectly = downloadReportPDFDirectly;
+    window.downloadReportPDF = downloadReportPDF;
     window.openReportModal = openReportModal;
     window.buildReportDataModel = buildReportDataModel;
     window.buildAccreditedReportHTML = buildAccreditedReportHTML;

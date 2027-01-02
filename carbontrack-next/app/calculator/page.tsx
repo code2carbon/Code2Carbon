@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { AccountNav, Gate, I, SiteNavLinks, useSignedIn } from '@/components/workspace-ui';
+import { AccountNav, SiteNavLinks, useGuard } from '@/components/workspace-ui';
 import SiteFooter from '@/components/SiteFooter';
 import { getSession, permissionsFor, supabase, useDb } from '@/lib/workspace';
 import './calculator-ui.css';
@@ -168,8 +168,7 @@ function StudentBaselineSwitch() {
 }
 
 export default function CalculatorPage() {
-  const storeReady = useDb() !== null;
-  const signedIn = useSignedIn();
+  const { blocked } = useGuard();
   useEffect(() => {
     let cancelled = false;
 
@@ -207,7 +206,6 @@ export default function CalculatorPage() {
         SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       };
       win.ctSupabase = supabase();
-      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');
       await loadScript('/js/script.js');
       await loadScript('/js/calculator.js');
       await loadScript('/js/report-generator.js');
@@ -256,25 +254,11 @@ export default function CalculatorPage() {
         </div>
       </header>
 
-      {/* Calculator is for signed-in users. The markup below stays mounted (legacy scripts wire it once) and is only hidden. */}
-      {storeReady && !signedIn && (
-        <div className="team-page">
-          <Gate
-            icon={I.lock}
-            title="Sign in to use the calculator"
-            message="Create an account or sign in to measure your institution's emissions and generate reports."
-            action={
-              <div className="tm-modal-foot">
-                <Link className="tm-btn tm-btn-outline" href="/login?next=/calculator">Sign in</Link>
-                <Link className="tm-btn tm-btn-primary" href="/signup">Create account</Link>
-              </div>
-            }
-          />
-        </div>
-      )}
+      {/* The markup below stays mounted (legacy scripts wire it once) and is only hidden. */}
+      {blocked && <div className="team-page">{blocked}</div>}
 
       {/* Scoped wrapper for all calculator page UI styles (see calculator-ui.css) */}
-      <div className="calc-page" hidden={!signedIn}>
+      <div className="calc-page" hidden={blocked !== null}>
 
         {/* Page Title / Hero Area */}
         <section className="calculator-hero-section">

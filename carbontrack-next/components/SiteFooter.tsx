@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { canViewTeam, getSession, useDb } from '@/lib/workspace';
+import { canViewTeam, getSession, homePath, useDb } from '@/lib/workspace';
 import './site-footer.css';
 
 const Svg = ({ children, size = 18 }: { children: ReactNode; size?: number }) => (
@@ -37,16 +37,16 @@ export default function SiteFooter({ onHome = false }: { onHome?: boolean }) {
   const db = useDb();
   const session = getSession(db);
 
-  const tools: { href: string; label: string }[] = session
+  const tools: { href: string; label: string }[] = session && !session.active
+    ? [{ href: homePath(db), label: 'Workspace Setup' }]
+    : session
     ? [
         { href: '/calculator', label: 'Footprint Calculator' },
         { href: '/planner', label: 'Reduction Planner' },
-        session.active
-          ? { href: '/workspace', label: 'Institution Workspace' }
-          : { href: '/onboarding', label: 'Register Institute' },
-        ...(session.active && canViewTeam(db, session) ? [{ href: '/workspace?tab=team', label: 'Team' }] : []),
+        { href: '/workspace', label: 'Institution Workspace' },
+        ...(canViewTeam(db, session) ? [{ href: '/workspace?tab=team', label: 'Team' }] : []),
         { href: '/profile', label: 'My Profile' },
-        ...(session.active ? [{ href: '/access', label: 'My Access' }] : []),
+        { href: '/access', label: 'My Access' },
       ]
     : [
         { href: '/login', label: 'Sign In' },

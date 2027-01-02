@@ -77,7 +77,9 @@
 }
 
 .c2c-acct-menu a,
-.c2c-acct-menu button {
+.c2c-acct-mobile a,
+.c2c-acct-menu button,
+.c2c-acct-mobile button {
     display: block;
     width: 100%;
     padding: 9px 12px;
@@ -98,7 +100,8 @@
     background: rgba(16, 185, 129, 0.1);
 }
 
-.c2c-acct-menu .c2c-acct-out {
+.c2c-acct-menu .c2c-acct-out,
+.c2c-acct-mobile .c2c-acct-out {
     color: #dc2626;
 }
 
@@ -107,14 +110,53 @@
     background: rgba(239, 68, 68, 0.08);
 }
 
-button.nav-btn-login-mobile {
+/* Switch institution / reporting period */
+.c2c-acct-switch {
+    display: grid;
+    gap: 8px;
+    padding: 8px 12px;
+}
+
+.c2c-acct-switch:empty {
+    display: none;
+}
+
+.c2c-acct-switch label {
+    display: grid;
+    gap: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.c2c-acct-switch select {
+    width: 100%;
+    padding: 7px 10px;
     font: inherit;
-    border: 0;
-    cursor: pointer;
+    font-size: 0.86rem;
+    font-weight: 500;
+    color: #0f1f1a;
+    background: #fff;
+    border: 1px solid rgba(15, 23, 42, 0.16);
+    border-radius: 9px;
+}
+
+/* Same menu inside the mobile navigation */
+.c2c-acct-mobile {
+    display: none;
 }
 
 @media (max-width: 768px) {
     .c2c-acct {
         display: none;
+    }
+
+    .c2c-acct-mobile {
+        display: grid;
+        width: 100%;
+        padding: 6px;
+        text-align: left;
+        border: 1px solid rgba(15, 23, 42, 0.1);
+        border-radius: 14px;
     }
 }

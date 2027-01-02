@@ -2,33 +2,27 @@
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { DEMO_MODE, homePathNow, safeNext, signIn, validateEmail, validatePassword } from '@/lib/workspace';
+import { signIn, validateEmail, validatePassword } from '@/lib/workspace';
 import './auth-form.css';
 
 /**
- * Email/password sign-in, shared by the homepage login section and /login.
- * Validates like the Flutter AuthService. After sign-in: `next` if given, else the workspace
- * (or onboarding when the user has no institution yet).
+ * Email/password sign-in, validated like the Flutter AuthService. Once signed in, the login page
+ * opens the workspace, so the button stays busy until then.
  */
-export default function LoginForm({ next, defaultEmail = '' }: { next?: string | null; defaultEmail?: string }) {
-  const router = useRouter();
-  const [email, setEmail] = useState(defaultEmail);
+export default function LoginForm() {
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!DEMO_MODE) {
-      const invalid = validateEmail(email) ?? validatePassword(password);
-      if (invalid) return setError(invalid);
-    }
+    const invalid = validateEmail(email) ?? validatePassword(password);
+    if (invalid) return setError(invalid);
     setBusy(true);
     setError(null);
     try {
       await signIn(email, password);
-      router.push(safeNext(next ?? null) ?? homePathNow());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed.');
       setBusy(false);

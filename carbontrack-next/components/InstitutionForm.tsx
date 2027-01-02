@@ -10,7 +10,6 @@
 
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import {
-  DEMO_MODE,
   ORG_TYPES,
   PERIOD_MAX_DATE,
   PERIOD_MIN_DATE,
@@ -76,7 +75,6 @@ const initialValues = (org: Organization | undefined, email: string): Values => 
 });
 
 const validate = (v: Values, withPeriod: boolean): Errors => {
-  if (DEMO_MODE) return {}; // demo: no validation, blank fields are filled with demo data
   const e: Errors = {
     name: validateRequiredName(v.name, 'Institution name') ?? undefined,
     contactEmail: validateOptionalEmail(v.contactEmail) ?? undefined,
@@ -274,7 +272,8 @@ export default function InstitutionForm({ org, defaultEmail = '', submitLabel, o
         })}
       </fieldset>
 
-      <fieldset className="ws-fieldset">
+      {/* Website only: the app's setup form has no uploads, so they are offered when editing the profile. */}
+      {!creating && <fieldset className="ws-fieldset">
         <legend>
           Institutional Assets &amp; Branding <small>Optional · shown in the generated report</small>
         </legend>
@@ -291,7 +290,7 @@ export default function InstitutionForm({ org, defaultEmail = '', submitLabel, o
             () => setLayoutName(null),
           )}
         </div>
-      </fieldset>
+      </fieldset>}
 
       <div className={onCancel ? 'tm-modal-foot' : undefined}>
         {onCancel && (

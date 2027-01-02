@@ -8,15 +8,13 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import Planner from '@/components/Planner';
-import { AccountNav, Gate, I, SiteNavLinks, useSignedIn } from '@/components/workspace-ui';
-import { useDb } from '@/lib/workspace';
+import { AccountNav, SiteNavLinks, useGuard } from '@/components/workspace-ui';
 import '../home-ui.css';
 import '../team/team-ui.css';
 import './planner-ui.css';
 
 export default function PlannerPage() {
-  const storeReady = useDb() !== null;
-  const signedIn = useSignedIn();
+  const { blocked } = useGuard();
 
   useEffect(() => {
     const loadScript = (src: string) =>
@@ -73,24 +71,10 @@ export default function PlannerPage() {
         </div>
       </header>
 
-      {storeReady && !signedIn && (
-        <div className="team-page">
-          <Gate
-            icon={I.lock}
-            title="Sign in to use the planner"
-            message="The Net-Zero Transition Hub is available after you sign in."
-            action={
-              <div className="tm-modal-foot">
-                <Link className="tm-btn tm-btn-outline" href="/login?next=/planner">Sign in</Link>
-                <Link className="tm-btn tm-btn-primary" href="/signup">Create account</Link>
-              </div>
-            }
-          />
-        </div>
-      )}
+      {blocked && <div className="team-page">{blocked}</div>}
 
-      {/* Stays mounted (script.js wires it once by ID) and is only hidden while signed out. */}
-      <div hidden={!signedIn}>
+      {/* Stays mounted (script.js wires it once by ID) and is only hidden while blocked. */}
+      <div hidden={blocked !== null}>
         <Planner />
       </div>
 
